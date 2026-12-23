@@ -60,7 +60,7 @@ enum FedoraImageDownload {
         guard info.isRegularFile == true, info.isSymbolicLink != true,
               let size = info.fileSize, size >= 0, Int64(size) <= bytes else {
             try fm.removeItem(at: partial)
-            throw FedoraInstallError.failure("\(distributionName)'s saved download was invalid. Tap Try Again to start a fresh download.")
+            throw FedoraInstallError.failure("\(distributionName) 已保存的下载无效。点按「重试」重新下载。")
         }
 
         var offset = Int64(size)
@@ -86,7 +86,7 @@ enum FedoraImageDownload {
             guard response.statusCode == 206,
                   response.value(forHTTPHeaderField: "Content-Range") == "bytes \(offset)-\(end)/\(bytes)",
                   length == end - offset + 1 else {
-                throw FedoraInstallError.failure("The \(distributionName) server returned an invalid download segment (HTTP \(response.statusCode)). Tap Try Again to resume.")
+                throw FedoraInstallError.failure("\(distributionName) 服务器返回了无效的下载分段（HTTP \(response.statusCode)）。点按「重试」以继续。")
             }
             let output = try FileHandle(forWritingTo: partial)
             defer { try? output.close() }
@@ -106,7 +106,7 @@ enum FedoraImageDownload {
                 let (file, response) = try await session.download(for: request)
                 guard let http = response as? HTTPURLResponse else {
                     try? FileManager.default.removeItem(at: file)
-                    throw FedoraInstallError.failure("The \(distributionName) server did not return an HTTP response.")
+                    throw FedoraInstallError.failure("\(distributionName) 服务器未返回 HTTP 响应。")
                 }
                 if ![408, 429, 500, 502, 503, 504].contains(http.statusCode) || attempt == 3 {
                     return (file, http)
@@ -120,7 +120,7 @@ enum FedoraImageDownload {
             retrying()
             try await Task.sleep(nanoseconds: UInt64(1 << attempt) * 1_000_000_000)
         }
-        throw FedoraInstallError.failure("The \(distributionName) connection kept dropping. Tap Try Again to resume from the last saved segment.")
+        throw FedoraInstallError.failure("与 \(distributionName) 的连接反复中断。点按「重试」可从上次保存的分段继续。")
     }
 }
 

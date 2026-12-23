@@ -60,7 +60,7 @@ private final class SteamOSDownloader: NSObject, URLSessionDownloadDelegate, @un
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
         do {
             if let response = downloadTask.response as? HTTPURLResponse, !(200...299).contains(response.statusCode) {
-                throw SteamOSInstallError.failure("Valve's server answered with HTTP \(response.statusCode).")
+                throw SteamOSInstallError.failure("Valve 服务器返回 HTTP \(response.statusCode)。")
             }
             let size = (try location.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
             guard size == expectedBytes else { throw SteamOSInstallError.failure("The SteamOS image download is incomplete. Try again.") }

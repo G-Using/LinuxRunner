@@ -298,17 +298,17 @@ struct ImageDistribution {
         func text(_ url: String) async throws -> String {
             let (data, response) = try await URLSession.shared.data(for: URLRequest(url: URL(string: url)!, timeoutInterval: 30))
             guard (response as? HTTPURLResponse)?.statusCode == 200, let body = String(data: data, encoding: .utf8) else {
-                throw UbuntuInstallError.failure("\(name)'s download server did not answer. Check the network and try again.")
+                throw UbuntuInstallError.failure("\(name) 的下载服务器无响应，请检查网络后重试。")
             }
             return body
         }
         let pattern = "^(\(stage3.name)-[0-9TZ]+\\.tar\\.xz) ([0-9]+)$"
         let latest = try await text("\(stage3.directory)/latest-\(stage3.name).txt")
         guard let line = latest.split(separator: "\n").map(String.init).first(where: { $0.range(of: pattern, options: .regularExpression) != nil }) else {
-            throw UbuntuInstallError.failure("\(name) has no current arm64 stage3 listed.")
+            throw UbuntuInstallError.failure("\(name) 当前未列出可用的 arm64 stage3。")
         }
         let parts = line.split(separator: " ").map(String.init)
-        guard parts.count == 2, let size = Int64(parts[1]), size > 0 else { throw UbuntuInstallError.failure("\(name)'s stage3 listing is not readable.") }
+        guard parts.count == 2, let size = Int64(parts[1]), size > 0 else { throw UbuntuInstallError.failure("\(name) 的 stage3 列表无法读取。") }
         let sums = try await text("\(stage3.directory)/\(parts[0]).sha256")
         guard let digest = sums.split(separator: "\n").map({ $0.split(separator: " ", omittingEmptySubsequences: true).map(String.init) })
                 .first(where: { $0.count == 2 && $0[1] == parts[0] && $0[0].count == 64 && $0[0].allSatisfy(\.isHexDigit) })?[0] else {
@@ -330,14 +330,14 @@ struct ImageDistribution {
             request.setValue(accept, forHTTPHeaderField: "Accept")
             let (data, response) = try await URLSession.shared.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200, let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                throw UbuntuInstallError.failure("\(name)'s image registry did not answer. Check the network and try again.")
+                throw UbuntuInstallError.failure("\(name) 的镜像仓库无响应，请检查网络后重试。")
             }
             return object
         }
         var manifest = try await json("manifests/\(container.tag)", "application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json")
         if let list = manifest["manifests"] as? [[String: Any]] {
             guard let arm = list.first(where: { ($0["platform"] as? [String: Any])?["architecture"] as? String == "arm64" }), let digest = arm["digest"] as? String else {
-                throw UbuntuInstallError.failure("\(name) has no ARM64 image right now.")
+                throw UbuntuInstallError.failure("\(name) 目前没有 ARM64 镜像。")
             }
             manifest = try await json("manifests/\(digest)", "application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json")
         }
@@ -368,7 +368,7 @@ struct ImageDistribution {
         let info = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
         guard info.isRegularFile == true, info.isSymbolicLink != true, Int64(info.fileSize ?? -1) == bytes,
               try DebianInstaller.sha256(file) == sha256 else {
-            throw UbuntuInstallError.failure("\(name) image verification failed. No filesystem was imported. Retry to download the image again.")
+            throw UbuntuInstallError.failure("\(name) 镜像校验失败，未导入文件系统。请重试重新下载镜像。")
         }
     }
 }
@@ -389,7 +389,7 @@ struct ImageDistribution {
     }
     private var operation: Task<Void, Never>?
     private var cancellation = UbuntuCancellation()
-    init(_ image: ImageDistribution) { self.image = image; message = "\(image.name) \(image.version) ARM64 · official image · experimental" }
+    init(_ image: ImageDistribution) { self.image = image; message = "\(image.name) \(image.version) ARM64 · 官方镜像 · 实验性" }
     func cancel() { cancellation.cancel(); operation?.cancel() }
 
     func install(completion: @escaping (LinuxEnvironment) -> Void) {
@@ -408,12 +408,12 @@ struct ImageDistribution {
                 let file = cache.appendingPathComponent(image.filename)
                 let storage = try LRRuntimeBridge.managedStorageURL().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeSupportsCaseSensitiveNamesKey])
                 guard (storage.volumeAvailableCapacityForImportantUsage ?? 0) >= image.minimumFree else {
-                    throw UbuntuInstallError.failure("\(image.name) needs at least \(ByteCountFormatter.string(fromByteCount: image.minimumFree, countStyle: .file)) free for download and import.")
+                    throw UbuntuInstallError.failure("\(image.name) 下载与导入至少需要 \(ByteCountFormatter.string(fromByteCount: image.minimumFree, countStyle: .file)) 可用空间。")
                 }
                 if storage.volumeSupportsCaseSensitiveNames == false {
                     throw UbuntuInstallError.failure("This storage volume cannot preserve separate Linux filenames that differ only in case. \(image.name) was not installed; existing environments are preserved.")
                 }
-                message = "Checking cached \(image.name) image"
+                message = "正在检查缓存的 \(image.name) 镜像"
                 let valid = await Task.detached(priority: .utility) { (try? image.verify(file)) != nil }.value
                 if !valid {
                     message = "Downloading \(image.name) ARM64"
@@ -425,7 +425,7 @@ struct ImageDistribution {
                             self.message = retrying ? "正在重新连接，已下载的分段已保存" : "Downloading \(image.name) ARM64"
                         }
                     }
-                    fraction = 0.7; message = "Verifying \(image.name)'s image"
+                    fraction = 0.7; message = "正在校验 \(image.name) 的镜像"
                     do { try await Task.detached(priority: .utility) { try image.verify(partial) }.value }
                     catch { try? fm.removeItem(at: partial); throw error }
                     try Task.checkCancellation()
@@ -437,7 +437,7 @@ struct ImageDistribution {
                 let metadata = ["distributionID": image.id, "distribution": image.name, "version": image.version,
                                 "packageManager": image.packageManager, "defaultShell": image.defaultShell, "image": image.filename,
                                 "imageSHA256": image.sha256, "source": image.url.absoluteString]
-                message = "Extracting isolated \(image.name) filesystem"; fraction = 0.7
+                message = "正在解压隔离的 \(image.name) 文件系统"; fraction = 0.7
                 try await Task.detached(priority: .utility) {
                     try LRRuntimeBridge.importVerifiedEnvironment(file, root: root, sha256: image.sha256, metadata: metadata,
                         progress: { value, text in Task { @MainActor in
@@ -452,11 +452,11 @@ struct ImageDistribution {
                 environment.installationState = "Imported; first-start validation pending"
                 environment.guiAvailability = "未安装"; environment.desktopAvailability = "未安装"
                 completion(environment)
-                fraction = 1; message = "\(image.name) imported. Relaunch to finish its first start and create your account."
-                LRRuntimeBridge.logCategory("INSTALL", event: "\(image.name) image import completed")
+                fraction = 1; message = "\(image.name) 已导入。请重新启动应用以完成首次启动并创建账户。"
+                LRRuntimeBridge.logCategory("INSTALL", event: "\(image.name) 镜像导入完成")
             } catch {
                 failure = error is CancellationError || token.check() ? "Installation cancelled. Saved download segments are retained for retry; existing environments are preserved." : error.localizedDescription
-                LRRuntimeBridge.logCategory("INSTALL", event: failure ?? "\(image.name) installation failed")
+                LRRuntimeBridge.logCategory("INSTALL", event: failure ?? "\(image.name) 安装失败")
             }
         }
     }

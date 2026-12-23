@@ -154,7 +154,7 @@ enum StoreOperationState: Equatable { case idle, running(String), failed(String)
                     t.invalidate(); self.timer = nil; self.runner = nil
                     self.log = self.read("package-operation.log", 16384)
                     let ok = code == "0"
-                    self.state = ok ? .succeeded(label) : .failed(stalled ? "\(label): no result after 30 minutes. Check the package log." : Self.failure(code, self.log))
+                    self.state = ok ? .succeeded(label) : .failed(stalled ? "\(label)：30 分钟后仍无结果，请查看软件包日志。" : Self.failure(code, self.log))
                     done(ok)
                     self.next()
                 }
@@ -195,7 +195,7 @@ enum StoreOperationState: Equatable { case idle, running(String), failed(String)
     static func failure(_ code: String, _ log: String) -> String {
         let lines = log.components(separatedBy: .newlines).filter { $0.hasPrefix("E:") || $0.hasPrefix("error:") || $0.hasPrefix("Error") || $0.contains("No match") || $0.contains("无法定位") || $0.contains("PACKAGE_LOCK") || $0.contains("conflict") }
         let reason = lines.suffix(3).joined(separator: "\n")
-        return "The package manager reported an error (exit \(code))." + (reason.isEmpty ? "" : "\n" + reason)
+        return "包管理器报错（退出码 \(code)）。" + (reason.isEmpty ? "" : "\n" + reason)
     }
 }
 
@@ -259,7 +259,7 @@ struct AppStoreView: View {
                     .frame(width: 44, height: 44).overlay(Image(systemName: "bag.fill").foregroundColor(.white).font(.title3))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(environment?.name ?? "Linux").font(.headline)
-                    Text("\(model.packageManager) · \(environment?.distribution ?? "") repositories").font(.caption).foregroundColor(.secondary)
+                    Text("\(model.packageManager) · \(environment?.distribution ?? "") 个软件源").font(.caption).foregroundColor(.secondary)
                 }
             }
             Picker("分组", selection: $section) { Text("发现").tag(0); Text("已安装").tag(1); Text("更新").tag(2) }
@@ -321,7 +321,7 @@ struct AppStoreView: View {
     @ViewBuilder private var searchSection: some View {
         Section("“\(query)”的搜索结果") {
             if model.searchResults.isEmpty {
-                Text(model.busy ? model.stage : "Press Search to look up “\(query)” in \(model.packageManager).").foregroundColor(.secondary)
+                Text(model.busy ? model.stage : "点按「搜索」查询“\(query)”（\(model.packageManager)）。").foregroundColor(.secondary)
             }
             ForEach(model.searchResults) { item in
                 Button { selected = catalogEntry(item) } label: { StoreRow(item: catalogEntry(item), icon: icon(catalogEntry(item))) }.buttonStyle(.plain)
@@ -485,7 +485,7 @@ struct StoreDetailView: View {
                     row("Version", item.version.isEmpty ? "—" : item.version)
                     row("Architecture", item.architecture.isEmpty ? "—" : item.architecture)
                     row("状态", installedNow ? "已安装" : "未安装")
-                    row("Source", "\(model.packageManager) · configured repositories")
+                    row("Source", "\(model.packageManager) · 已配置的软件源")
                     row("发行版", (try? EnvironmentCatalog.read(LRRuntimeBridge.catalogURL()))?.environments.first(where: { $0.rootfsName == LRRuntimeBridge.activeRootName() })?.name ?? (LRRuntimeBridge.activeDistributionID() ?? "Linux"))
                     if !item.summary.isEmpty { Text(item.summary).font(.callout) }
                 }

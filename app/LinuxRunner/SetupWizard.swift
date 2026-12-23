@@ -244,7 +244,7 @@ struct SetupWizardView: View {
                 else {
                     Button("安装 Kali 标准工具") {
                         problem = nil; working = "Kali 工具：启动中"
-                        LRRuntimeBridge.installKaliTools({ working = "Kali tools: \($0)" }) { error in
+                        LRRuntimeBridge.installKaliTools({ working = "Kali 工具：\($0)" }) { error in
                             working = nil
                             if let error { problem = error.localizedDescription } else { extraDesktops.insert("kali-tools") }
                         }
@@ -375,12 +375,12 @@ struct SetupWizardView: View {
         guard DesktopCatalog.unavailableReason(option.id, DesktopCatalog.activeDistribution()) == nil else { return }
         let needsExtra = option.id != "linuxrunner" && !DesktopCatalog.isInstalled(option.id)
         let total = needsExtra ? 2 : 1
-        problem = nil; working = "Step 1 of \(total) · Desktop components: starting"
-        LRRuntimeBridge.prepareDesktopProfile({ working = "Step 1 of \(total) · Desktop components: \($0)" }) { error in
+        problem = nil; working = "第 1 步 / 共 \(total) 步 · 桌面组件：正在启动"
+        LRRuntimeBridge.prepareDesktopProfile({ working = "第 1 步 / 共 \(total) 步 · 桌面组件：\($0)" }) { error in
             if let error { working = nil; problem = error.localizedDescription; return }
             desktopReady = true
             guard needsExtra, let install = DesktopCatalog.installer(option.id) else { selectDesktop(option.id); return }
-            working = "Step 2 of 2 · \(option.title): starting"
+            working = "第 2 步 / 共 2 步 · \(option.title)：正在启动"
             install({ working = "Step 2 of 2 · \(option.title): \($0)" }) { error in
                 if let error { working = nil; problem = error.localizedDescription; return }
                 selectDesktop(option.id)
@@ -425,15 +425,15 @@ struct DesktopOption: Identifiable {
 // desktop-profile.sh. Pickers list only the available ones.
 enum DesktopCatalog {
     static var options: [DesktopOption] { [
-        DesktopOption(id: "linuxrunner", title: "LinuxRunner 桌面", detail: "Openbox with a panel and file manager. Fastest start and lowest memory use; best for first-time Linux users.", experimental: false, lightweight: true),
+        DesktopOption(id: "linuxrunner", title: "LinuxRunner 桌面", detail: "Openbox 搭配面板与文件管理器。启动最快、内存占用最低，适合首次使用 Linux 的用户。", experimental: false, lightweight: true),
         DesktopOption(id: "xfce", title: "Xfce", detail: "Xfce 桌面：面板、菜单、Thunar 文件管理器与设置。在 Kali 上为 Kali 自带桌面，含菜单、主题与壁纸", experimental: false, lightweight: true),
         DesktopOption(id: "lxqt", title: "LXQt", detail: "轻量传统 Qt 桌面，带开始菜单、面板与文件管理器", experimental: false, lightweight: true),
-        DesktopOption(id: "i3", title: "i3", detail: "An X11 tiling window manager. Super+Enter opens a terminal; Super+D opens the application launcher.", experimental: true, lightweight: true),
+        DesktopOption(id: "i3", title: "i3", detail: "X11 平铺窗口管理器。Super+Enter 打开终端，Super+D 打开应用启动器。", experimental: true, lightweight: true),
         LRRuntimeBridge.activeFlavor() == "zorin"
             ? DesktopOption(id: "gnome", title: "Zorin Desktop", detail: "Zorin OS 自带桌面：GNOME Shell 搭配 Zorin 菜单、任务栏、桌面图标、平铺与 Zorin 主题，需要普通用户与较大内存", experimental: true, lightweight: false)
             : DesktopOption(id: "gnome", title: "Ubuntu GNOME", detail: "Ubuntu 的 GNOME Shell、Dock、Yaru 主题与壁纸，需要普通用户与较大内存", experimental: true, lightweight: false),
         DesktopOption(id: "wayfire", title: "Wayfire", detail: "运行在 X 显示中的 Wayland 合成器，带面板与 Dock", experimental: false, lightweight: false),
-        DesktopOption(id: "enlightenment", title: "Enlightenment", detail: "A distinctive desktop with its own compositor; large download.", experimental: false, lightweight: false),
+        DesktopOption(id: "enlightenment", title: "Enlightenment", detail: "独具特色的桌面，自带合成器；下载体积较大。", experimental: false, lightweight: false),
         DesktopOption(id: "plasma", title: "KDE Plasma", detail: "完整 KDE 桌面，占用最高：启动最慢、内存需求最大", experimental: true, lightweight: false),
         DesktopOption(id: "hyprland", title: "Hyprland", detail: "带 Waybar 的平铺式 Wayland 合成器，适合键盘操作", experimental: true, lightweight: false),
         DesktopOption(id: "mate", title: "MATE", detail: "经典传统桌面（GNOME 2 的延续）：面板、菜单与 Caja 文件管理器，轻量且熟悉", experimental: true, lightweight: true),
@@ -489,7 +489,7 @@ enum DesktopCatalog {
         case ("hyprland", _): return "Hyprland needs Arch Linux ARM, which packages it for this setup."
         case ("enlightenment", "debian"): return "Debian's Enlightenment session stops at its splash screen in LinuxRunner."
         case ("cinnamon", "alpine"), ("budgie", "alpine"): return "Alpine Linux does not package this desktop."
-        default: return "Not yet verified on \(distributionName(d)) in LinuxRunner, so it is not offered."
+        default: return "尚未在 LinuxRunner 的 \(distributionName(d)) 上验证，因此暂不提供。"
         }
     }
     /// What pickers list: verified desktops, plus any already installed.

@@ -205,7 +205,7 @@ import Darwin
             }
             self.environments.removeAll { $0.id == environment.id }
             self.storage.removeValue(forKey: environment.id)
-            do { try self.persist() } catch { self.error = "Distribution files were deleted, but the catalog could not be saved: \(error.localizedDescription)" }
+            do { try self.persist() } catch { self.error = "发行版文件已删除，但软件目录无法保存：\(error.localizedDescription)" }
             self.refresh()
             }
         }
@@ -471,7 +471,7 @@ struct ManagerView: View {
                 pendingDistributionDeletion = nil
             }
         } message: {
-            Text("Permanently delete \(pendingDistributionDeletion?.name ?? "this distribution"), including its packages, Linux home files and exchange files? Export anything you need first. The Shared folder in iOS Files, linked external folders and other distributions are kept.")
+            Text("永久删除 \(pendingDistributionDeletion?.name ?? "this distribution")（包括其软件包、Linux 主目录文件与交换文件）？请先导出所需内容。iOS「文件」中的共享文件夹、已链接的外部文件夹及其他发行版将保留。")
         }
         .alert("停止桌面？", isPresented: $confirmStopDesktop) {
             Button("取消", role: .cancel) { }
@@ -821,7 +821,7 @@ struct ManagerView: View {
                         }
                     }
                 }
-                NavigationLink(destination: LinuxRunnerAboutView()) { SettingsLabel("About LinuxRunner", "info.circle.fill", .blue) }
+                NavigationLink(destination: LinuxRunnerAboutView()) { SettingsLabel("关于 LinuxRunner", "info.circle.fill", .blue) }
             }
         }.listStyle(.insetGrouped).navigationTitle("设置")
         .onAppear { updates.checkIfDue() }
@@ -868,7 +868,7 @@ struct ManagerView: View {
                 } else {
                     Button {
                         LRRuntimeBridge.setNextRootName(environment.rootfsName)
-                        manager.error = "\(environment.name) will start next time. Close LinuxRunner from the app switcher and open it again. Files are kept."
+                        manager.error = "\(environment.name) 将在下次启动时生效。请从后台应用切换器关闭 LinuxRunner 后重新打开，文件会保留。"
                     } label: { Label("下次启动时使用", systemImage: "arrow.uturn.right.circle") }
                 }
             }
@@ -1427,7 +1427,7 @@ private struct FileSharingView: View {
         .alert("移除已链接文件夹？", isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } })) {
             Button("取消", role: .cancel) { pendingRemoval = nil }
             Button("移除", role: .destructive) { if let name = pendingRemoval?["name"] { LRRuntimeBridge.removeSharedFolder(name) }; pendingRemoval = nil; folders = LRRuntimeBridge.sharedFolders() }
-        } message: { Text("Linux programs lose access to \(pendingRemoval?["mountPoint"] ?? "this folder"). The files themselves are not deleted.") }
+        } message: { Text("Linux 程序将无法访问 \(pendingRemoval?["mountPoint"] ?? "this folder")，但文件本身不会被删除。") }
     }
 }
 private struct DesktopFileSharingDestination: View {
@@ -1632,8 +1632,8 @@ struct DiagnosticsView: View {
         NavigationView {
             List {
                 Section("运行时") {
-                    Text("App: \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"))")
-                    Text("Source: \(Bundle.main.infoDictionary?["LinuxRunnerSourceCommit"] as? String ?? "unknown") · iSH-derived runtime")
+                    Text("应用：\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")（\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?")）")
+                    Text("来源：\(Bundle.main.infoDictionary?["LinuxRunnerSourceCommit"] as? String ?? "unknown") · 基于 iSH 的运行时")
                     Text("Guest：ARM64 · " + ((LRRuntimeBridge.jitStatusReport() as? [String: Any])?["state"] as? String ?? "解释器运行中"))
                     Text("Host：\(UIDevice.current.systemName) \(UIDevice.current.systemVersion) · ARM64")
                     Text(LRRuntimeBridge.runtimeStatus())
@@ -1741,7 +1741,7 @@ struct StorageManagementView: View {
         let items = environments
         Task.detached(priority: .utility) {
             var values: [String: Int64] = [:]
-            for e in items { values["\(e.name) rootfs"] = StorageUsage.bytes(LRRuntimeBridge.rootURL(e.rootfsName)); values["\(e.name) shared files"] = StorageUsage.bytes(LRRuntimeBridge.exchangeURL(e.rootfsName)); values["\(e.name) package cache (part of rootfs)"] = StorageUsage.bytes(LRRuntimeBridge.rootURL(e.rootfsName).appendingPathComponent("data/var/cache")) }
+            for e in items { values["\(e.name) rootfs"] = StorageUsage.bytes(LRRuntimeBridge.rootURL(e.rootfsName)); values["\(e.name) 的共享文件"] = StorageUsage.bytes(LRRuntimeBridge.exchangeURL(e.rootfsName)); values["\(e.name) package cache (part of rootfs)"] = StorageUsage.bytes(LRRuntimeBridge.rootURL(e.rootfsName).appendingPathComponent("data/var/cache")) }
             let base = LRRuntimeBridge.managedStorageURL()
             values["诊断"] = StorageUsage.bytes(base.deletingLastPathComponent().appendingPathComponent("LinuxRunnerDiagnostics"))
             values["安装下载"] = StorageUsage.bytes(base.appendingPathComponent("downloads"))
@@ -1937,7 +1937,7 @@ struct ExecutionEngineView: View {
             } else {
                 Text("在 LinuxRunner 内部启用 JIT，无需打开其他应用。首次需要本机的配对文件，且在启用 JIT 时需连接 LocalDevVPN。")
                     .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                step(1, "Pair with this \(UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone")", done: builtIn.hasPairingFile, detail: builtIn.hasPairingFile
+                step(1, "与此 \(UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone") 配对", done: builtIn.hasPairingFile, detail: builtIn.hasPairingFile
                      ? "已配对，配对信息保存在本机"
                      : OnDevicePairing.isSupported
                         ? "直接在此配对，无需电脑"
@@ -2091,7 +2091,7 @@ struct ExecutionEngineView: View {
         }
     }
     private var diagnosticsText: String {
-        (["LinuxRunner JIT diagnostics", "App: \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"))",
+        (["LinuxRunner JIT diagnostics", "应用：\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")（\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?")）",
           "Device: \(Self.machine)", "StikDebug installed: \(stikDebugInstalled)", "Built-in helper: \(BuiltInJIT.unavailableReason ?? "available") pairing=\(builtIn.hasPairingFile)", "Built-in last: \(builtIn.lastMessage ?? "-")", "LocalDevVPN installed: \(vpnInstalled)"]
          + report.keys.sorted().map { "\($0): \(report[$0] ?? "")" }).joined(separator: "\n")
     }
@@ -2333,11 +2333,11 @@ private struct DesktopControlSettings: View {
                     if state["trackpadReady"] as? Bool != true { Text("Enables external output and opens trackpad controls when a separate display and desktop frame are available.").font(.caption).foregroundColor(.secondary) }
                     Toggle("竖屏时触控板位于桌面下方", isOn: $portraitTouchpad)
                     Text("利用 iPhone 竖屏时桌面下方的空间。键盘弹出时自动隐藏；横屏与外接显示不受影响。").font(.caption).foregroundColor(.secondary)
-                    Text("Touchpad sensitivity: \(touchpadGain, specifier: "%.2g")×").font(.caption)
+                    Text("触控板灵敏度：\(touchpadGain, specifier: "%.2g")×").font(.caption)
                     Slider(value: $touchpadGain, in: 0.25...4, step: 0.25).accessibilityLabel("触控板灵敏度")
-                    Text("Mouse sensitivity: \(mouseGain, specifier: "%.2g")×").font(.caption)
+                    Text("鼠标灵敏度：\(mouseGain, specifier: "%.2g")×").font(.caption)
                     Slider(value: $mouseGain, in: 0.25...4, step: 0.25).accessibilityLabel("鼠标灵敏度")
-                    Text("Scrolling sensitivity: \(scrollGain, specifier: "%.2g")×").font(.caption)
+                    Text("滚动灵敏度：\(scrollGain, specifier: "%.2g")×").font(.caption)
                     Slider(value: $scrollGain, in: 0.25...4, step: 0.25).accessibilityLabel("滚动灵敏度")
                     NavigationLink("键盘与终端", destination: TerminalSettingsView())
                     Button("粘贴剪贴板文本") { action("clipboard") }
@@ -2360,7 +2360,7 @@ private struct DesktopControlSettings: View {
                 }
             }.navigationTitle("桌面设置").toolbar { Button("完成") { dismiss() } }
         }.navigationViewStyle(.stack).onAppear(perform: refresh).onReceive(tick) { _ in refresh() }
-            .alert("\(pending == "restart" ? "Restart" : "Stop") Desktop?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
+            .alert("\(pending == "restart" ? "Restart" : "Stop")桌面？", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
                 Button("取消", role: .cancel) { pending = nil }
                 Button("继续", role: .destructive) { let operation = pending; pending = nil; if let operation { action(operation) } }
             } message: { Text("请先保存文档。此操作会关闭此桌面中的应用；Linux 文件与其他终端会话会保留。") }
@@ -2727,7 +2727,7 @@ private struct TerminalSettingsView: View {
                     .onChange(of: scheme) { prefs.colorScheme = .init(rawValue: $0) ?? prefs.colorScheme }
             }
             Section {
-                Picker("Caps Lock", selection: $capsLock) { Text("Caps Lock").tag(0); Text("Control").tag(1); Text("Escape").tag(2) }
+                Picker("大写锁定", selection: $capsLock) { Text("大写锁定").tag(0); Text("Control").tag(1); Text("Escape").tag(2) }
                     .onChange(of: capsLock) { if let v = CapsLockMapping(rawValue: $0) { prefs.capsLockMapping = v } }
                 Toggle("Option 发送 Escape", isOn: $optionEscape).onChange(of: optionEscape) { prefs.optionMapping = $0 ? OptionMapEsc : OptionMapNone }
                 Toggle("反引号发送 Escape", isOn: $backtickEscape).onChange(of: backtickEscape) { prefs.backtickMapEscape = $0 }
@@ -2815,7 +2815,7 @@ private struct SharedFoldersView: View {
         .alert("移除共享文件夹？", isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } })) {
             Button("取消", role: .cancel) { pendingRemoval = nil }
             Button("移除", role: .destructive) { if let name = pendingRemoval?["name"] { LRRuntimeBridge.removeSharedFolder(name) }; pendingRemoval = nil; folders = LRRuntimeBridge.sharedFolders() }
-        } message: { Text("Linux programs lose access to \(pendingRemoval?["mountPoint"] ?? "this folder"). The files themselves are not deleted.") }
+        } message: { Text("Linux 程序将无法访问 \(pendingRemoval?["mountPoint"] ?? "this folder")，但文件本身不会被删除。") }
     }
 }
 
@@ -2879,7 +2879,7 @@ private struct DesktopEnvironmentView: View {
         .confirmationDialog(pendingInstall.map { "Install \($0.title)?" } ?? "", isPresented: Binding(get: { pendingInstall != nil }, set: { if !$0 { pendingInstall = nil } }), titleVisibility: .visible) {
             if let option = pendingInstall { Button("安装 \(option.title)") { install(option) } }
             Button("取消", role: .cancel) { pendingInstall = nil }
-        } message: { Text("Downloads \(pendingInstall?.title ?? "the desktop") from \(DesktopCatalog.distributionName(distro))'s packages and selects it for the next desktop start.") }
+        } message: { Text("下载 \(pendingInstall?.title ?? "the desktop")（来自 \(DesktopCatalog.distributionName(distro)) 的软件包），并设为下次启动桌面时使用。") }
     }
 
     private var hero: some View {

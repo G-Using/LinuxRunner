@@ -137,7 +137,7 @@ struct ModesView: View {
                 }
             }
         }
-        .alert("Uninstall \(confirmUninstall?.title ?? "")?", isPresented: Binding(get: { confirmUninstall != nil }, set: { if !$0 { confirmUninstall = nil } })) {
+        .alert("卸载 \(confirmUninstall?.title ?? "")？", isPresented: Binding(get: { confirmUninstall != nil }, set: { if !$0 { confirmUninstall = nil } })) {
             Button("取消", role: .cancel) { }
             Button("卸载", role: .destructive) { if let mode = confirmUninstall { command(["uninstall", mode.id], mode) } }
         } message: { Text("仅移除服务程序。你的媒体、媒体库、设置及主目录中的文件夹都会保留，重新安装后可继续使用。") }
@@ -426,7 +426,7 @@ struct ModesView: View {
                 primary("打开", symbol: "safari.fill", colors: mode.colors) {
                     if let url = URL(string: "http://localhost:\(status["\(mode.id).port"] ?? Self.servicePorts[mode.id] ?? "")" + (mode.id == "plex" ? "/web" : "")) { UIApplication.shared.open(url) }
                 }
-                secondary("Restart", symbol: "arrow.clockwise") { command(["start", mode.id], mode) }.disabled(disabled)
+                secondary("重启", symbol: "arrow.clockwise") { command(["start", mode.id], mode) }.disabled(disabled)
                 secondary(busy == mode.id ? "…" : "Stop", symbol: "stop.fill") { command(["stop", mode.id], mode) }.disabled(disabled)
             } else if isService(mode) {
                 primary(busy == mode.id ? "Starting…" : "Start", symbol: "play.fill", colors: mode.colors) { command(["start", mode.id], mode) }.disabled(disabled)
@@ -559,7 +559,7 @@ struct ModesView: View {
                 if !reached {
                     failure[mode.id] = arguments[0] == "start"
                         ? "\(mode.title) did not start. Show Log in its menu explains why; the Desktop Report (Settings › Storage & Maintenance) includes it."
-                        : "\(mode.title) did not finish yet. Try again."
+                        : "\(mode.title) 尚未完成，请重试。"
                 }
             }
         }

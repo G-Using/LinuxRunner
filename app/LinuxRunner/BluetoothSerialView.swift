@@ -40,7 +40,7 @@ struct BluetoothSerialView: View {
                                 Text((link["state"] as? String ?? "").capitalized).font(.caption).foregroundColor(.secondary)
                             }
                             Text("\(link["name"] as? String ?? "") · \(link["profile"] as? String ?? "")").font(.caption)
-                            Text("Received \(bytes(link["rx"])) · Sent \(bytes(link["tx"]))").font(.caption2).foregroundColor(.secondary)
+                            Text("接收 \(bytes(link["rx"])) · 发送 \(bytes(link["tx"]))").font(.caption2).foregroundColor(.secondary)
                             if let error = link["error"] as? String, !error.isEmpty { Text(error).font(.caption2).foregroundColor(.orange) }
                         }
                         .swipeActions { Button("断开连接", role: .destructive) { bridge.disconnectSlot(link["slot"] as? Int ?? -1) } }
@@ -120,12 +120,12 @@ struct EmbeddedCompatibilityView: View {
     private let entries: [Entry] = [
         Entry(name: "Bluetooth LE 串口（ESP32、HM-10、RN4870、u-blox、Ezurio、Bluno、Telit、自定义固件）", status: "Supported", detail: "Appears as /dev/ttyBLE0-3: terminal programs, pyserial, arduino-cli monitor. Any firmware with one writable and one notifying characteristic works; dropped links reconnect on the same port. Throughput is BLE-limited (typically a few KB/s). Tested with a physical board: not yet.", level: 2),
         Entry(name: "Wi-Fi: OTA upload (ArduinoOTA, espota.py), telnet/RFC2217 serial bridges, MQTT, HTTP", status: "Supported", detail: "Uses Linux networking directly. pyserial accepts socket:// and rfc2217:// URLs; PlatformIO and arduino-cli support OTA upload to network ports.", level: 2),
-        Entry(name: "编译草图（arduino-cli、PlatformIO、esp-idf）", status: "Partial", detail: "The ARM64 Linux toolchains run in LinuxRunner's interpreter; builds are slow. Install from the App Store (arduino-cli, PlatformIO Core, esptool).", level: 1),
+        Entry(name: "编译草图（arduino-cli、PlatformIO、esp-idf）", status: "Partial", detail: "ARM64 Linux 工具链运行在 LinuxRunner 的解释器中，编译较慢。请从 App Store 安装（arduino-cli、PlatformIO Core、esptool）。", level: 1),
         Entry(name: "USB serial through a USB-MIDI adapter (Raspberry Pi Pico, ESP32-S2/S3, Leonardo/Micro, Teensy)", status: "Supported", detail: "Boards with native USB run LinuxRunner's serial-over-MIDI firmware once (flashed from a computer) and appear as /dev/ttyMIDI0-3, with baud rate and DTR/RTS passed to the adapter. iOS supports USB MIDI for every app without special permission. App side tested on the Mac; with a physical adapter: not yet.", level: 2),
         Entry(name: "通过 USB-MIDI 适配器刷写开发板（esptool、avrdude）", status: "Partial", detail: "The adapter mirrors DTR/RTS on two GPIOs wired to the target's reset and boot pins (EN/IO0 on ESP32, RESET on AVR), the auto-reset circuit USB serial boards use. Not yet tested with hardware.", level: 1),
         Entry(name: "直插 USB 串口芯片（CH340、CP210x、FTDI、原生 USB CDC-ACM）", status: "不可行", detail: "iOS 不允许普通应用直接访问这些 USB 主机芯片。DriverKit USB 驱动需要 Apple 逐案授予的权限，且仅可在 Apple 芯片的 iPad 上运行。请在手机与开发板之间使用 USB-MIDI 适配器。", level: 0),
         Entry(name: "Classic Bluetooth serial (HC-05/HC-06, ESP32 BluetoothSerial SPP)", status: "不可行", detail: "iOS 仅向 MFi 认证配件开放传统蓝牙 SPP", level: 0),
-        Entry(name: "MFi 配件（External Accessory）", status: "不可用", detail: "Requires accessories certified for a protocol named by the app; development boards are not.", level: 0),
+        Entry(name: "MFi 配件（External Accessory）", status: "不可用", detail: "需要通过了应用指定协议认证的配件；开发板不在支持范围内。", level: 0),
     ]
     var body: some View {
         List {
@@ -174,9 +174,9 @@ struct USBSerialView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack { Circle().fill(Color.green).frame(width: 8, height: 8)
                             Text(link["path"] as? String ?? "").font(.system(.body, design: .monospaced).weight(.semibold)); Spacer()
-                            Text("\((link["baud"] as? NSNumber)?.intValue ?? 0) baud").font(.caption).foregroundColor(.secondary) }
-                        Text("\(link["name"] as? String ?? "") · firmware v\((link["version"] as? NSNumber)?.intValue ?? 0)").font(.caption)
-                        Text("Received \(ByteCountFormatter.string(fromByteCount: (link["rx"] as? NSNumber)?.int64Value ?? 0, countStyle: .binary)) · Sent \(ByteCountFormatter.string(fromByteCount: (link["tx"] as? NSNumber)?.int64Value ?? 0, countStyle: .binary))").font(.caption2).foregroundColor(.secondary)
+                            Text("\((link["baud"] as? NSNumber)?.intValue ?? 0) 波特").font(.caption).foregroundColor(.secondary) }
+                        Text("\(link["name"] as? String ?? "") · 固件 v\((link["version"] as? NSNumber)?.intValue ?? 0)").font(.caption)
+                        Text("接收 \(ByteCountFormatter.string(fromByteCount: (link["rx"] as? NSNumber)?.int64Value ?? 0, countStyle: .binary)) · 发送 \(ByteCountFormatter.string(fromByteCount: (link["tx"] as? NSNumber)?.int64Value ?? 0, countStyle: .binary))").font(.caption2).foregroundColor(.secondary)
                     }
                 }
                 if !links.isEmpty { Text("picocom -b 115200 /dev/ttyMIDI0 · esptool.py --port /dev/ttyMIDI0 flash_id · arduino-cli monitor -p /dev/ttyMIDI0").font(.caption.monospaced()).foregroundColor(.secondary) }

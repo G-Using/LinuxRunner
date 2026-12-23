@@ -114,7 +114,7 @@ enum AlarmSignature {
             case 33 where value.count == 21 && value[0] == 4: out.append(value.dropFirst().map { String(format: "%02X", $0) }.joined())
             case 16 where value.count == 8: out.append(value.map { String(format: "%02X", $0) }.joined())
             case 2, 3, 4, 9, 11, 16, 20, 21, 22, 23, 26, 27, 28, 30, 31, 32, 33: break
-            default: if isCritical && critical { throw ArchInstallError.failure("Unsupported critical signature subpacket \(type).") }
+            default: if isCritical && critical { throw ArchInstallError.failure("不支持的关键签名子包 \(type)。") }
             }
         }
         return out
@@ -180,7 +180,7 @@ enum ArchResolver {
         var order: [ArchPackage] = []; var seen = Set<String>(); var stack = wanted.reversed().map { $0 }
         while let dep = stack.popLast() {
             let bare = stripVersion(dep)
-            guard let name = packages[bare] != nil ? bare : provides[bare] else { throw ArchInstallError.failure("Arch Linux ARM dependency cannot be resolved: \(bare)") }
+            guard let name = packages[bare] != nil ? bare : provides[bare] else { throw ArchInstallError.failure("无法解析 Arch Linux ARM 依赖项：\(bare)") }
             if !seen.insert(name).inserted { continue }
             let p = packages[name]!; order.append(p)
             stack.append(contentsOf: (p.fields["DEPENDS"] ?? []).reversed())
@@ -224,7 +224,7 @@ private final class ArchCancellation: @unchecked Sendable {
                 return
             } catch { lastError = error.localizedDescription }
         }
-        throw ArchInstallError.failure("Download failed for \(path): \(lastError)")
+        throw ArchInstallError.failure("下载 \(path) 失败：\(lastError)")
     }
 
     func install(completion: @escaping (LinuxEnvironment) -> Void) {
@@ -260,7 +260,7 @@ private final class ArchCancellation: @unchecked Sendable {
                     try Task.checkCancellation(); if token.check() { throw CancellationError() }
                     guard package.filename.hasSuffix(".pkg.tar.xz"), !package.filename.contains("/"), package.sha256.count == 64,
                           let sig = Data(base64Encoded: (package.fields["PGPSIG"] ?? []).joined()) else {
-                        throw ArchInstallError.failure("Unsupported or unsigned package entry: \(package.name)")
+                        throw ArchInstallError.failure("不支持或未签名的软件包条目：\(package.name)")
                     }
                     message = "Downloading/verifying \(package.name) (\(index + 1)/\(order.count))"
                     fraction = total > 0 ? Double(done) / Double(total) * 0.6 : 0

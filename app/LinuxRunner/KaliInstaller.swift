@@ -39,7 +39,7 @@ private final class KaliCancellation: @unchecked Sendable {
 }
 
 @MainActor final class KaliInstaller: ObservableObject {
-    @Published var message = "Kali Linux \(KaliImage.version) ARM64 · official image · experimental"
+    @Published var message = "Kali Linux \(KaliImage.version) ARM64 · 官方镜像 · 实验性"
     @Published var fraction = 0.0 { didSet { if let longTask { LongTaskCenter.shared.update(longTask, detail: message, fraction: fraction) } } }
     private var longTask: String?
     private func trackLongTask(_ title: String) {

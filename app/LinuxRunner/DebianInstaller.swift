@@ -66,7 +66,7 @@ private final class InstallCancellation: @unchecked Sendable {
                 let available = try base.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage ?? 0
                 let required = max(Int64(1024 * 1024 * 1024), manifest.downloadBytes + manifest.installedBytes * 4)
                 DiagnosticCenter.installer(2, message: "stage=space_check available_bytes=\(available) required_bytes=\(required) host_page=\(getpagesize()) guest_page=4096 cancelled=\(token.check())")
-                guard available >= required else { throw DebianInstallError.failure("At least \(ByteCountFormatter.string(fromByteCount: required, countStyle: .file)) of available storage is required.") }
+                guard available >= required else { throw DebianInstallError.failure("至少需要 \(ByteCountFormatter.string(fromByteCount: required, countStyle: .file)) 的可用存储空间。") }
                 let cache = base.appendingPathComponent("downloads/debian-trixie-arm64", isDirectory: true)
                 let temporary = base.appendingPathComponent("installer-temporary", isDirectory: true)
                 try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)

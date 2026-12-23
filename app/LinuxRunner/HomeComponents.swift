@@ -265,14 +265,14 @@ struct CatalogDistribution: Identifiable {
         .init(id: "ubuntu", name: "Ubuntu 24.04", summary: "Ubuntu Base", detail: "APT、i3 与 Ubuntu GNOME", experimental: false),
         .init(id: "pop", name: "Pop!_OS 24.04", summary: "By System76", detail: "基于 Ubuntu，使用 Pop!_OS 的软件源与外观", experimental: false),
         .init(id: "zorin", name: "Zorin OS 18", summary: "Windows-like", detail: "基于 Ubuntu，使用 Zorin OS 的软件源与外观", experimental: false),
-        .init(id: "void", name: "Void Linux", summary: "Independent", detail: "Independent rolling release with xbps; very light", experimental: false),
-        .init(id: "nixos", name: "NixOS 26.05", summary: "声明式 · 实验性", detail: "Genuine NixOS with the Nix package manager; Xfce desktop", experimental: true),
+        .init(id: "void", name: "Void Linux", summary: "Independent", detail: "独立滚动发行版，使用 xbps；非常轻量", experimental: false),
+        .init(id: "nixos", name: "NixOS 26.05", summary: "声明式 · 实验性", detail: "原生 NixOS，自带 Nix 包管理器与 Xfce 桌面", experimental: true),
         .init(id: "manjaro", name: "Manjaro ARM", summary: "基于 Arch · 实验性", detail: "Manjaro 软件源搭配 Arch 桌面", experimental: true),
-        .init(id: "opensuse", name: "openSUSE Tumbleweed", summary: "zypper · 实验性", detail: "openSUSE's rolling release; Xfce desktop", experimental: true),
-        .init(id: "gentoo", name: "Gentoo", summary: "emerge · 实验性", detail: "Gentoo with prebuilt binary packages; terminal", experimental: true),
+        .init(id: "opensuse", name: "openSUSE Tumbleweed", summary: "zypper · 实验性", detail: "openSUSE 滚动发行版；Xfce 桌面", experimental: true),
+        .init(id: "gentoo", name: "Gentoo", summary: "emerge · 实验性", detail: "Gentoo 搭配预编译二进制包；仅终端", experimental: true),
         .init(id: "kali", name: "Kali Linux", summary: "安全工具", detail: "Kali 的 Xfce 桌面与工具集", experimental: false),
         .init(id: "alpine", name: "Alpine 3.24", summary: "小巧快速", detail: "主要用于终端", experimental: false),
-        .init(id: "steamos", name: "SteamOS ARM64", summary: "Valve SteamFrame 镜像", detail: "Downloads Valve's ARM64 recovery image; not official SteamOS support, no Steam games", experimental: true),
+        .init(id: "steamos", name: "SteamOS ARM64", summary: "Valve SteamFrame 镜像", detail: "下载 Valve 的 ARM64 恢复镜像；非官方 SteamOS 支持，不含 Steam 游戏", experimental: true),
     ]
 }
 
@@ -982,7 +982,7 @@ struct LRNavRow: View {
             let (data, response) = try await URLSession.shared.data(for: request)
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
             guard code == 200 else {
-                state = .failed(code == 403 ? "GitHub limits how often it can be asked. Try again in an hour." : "GitHub answered with status \(code).")
+                state = .failed(code == 403 ? "GitHub limits how often it can be asked. Try again in an hour." : "GitHub 返回状态 \(code)。")
                 return
             }
             guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { state = .failed("GitHub 返回了异常响应"); return }
@@ -1432,7 +1432,7 @@ enum RemotePairingPort {
         if NSClassFromString("NSExtension") == nil { dlopen("/System/Library/Frameworks/ExtensionFoundation.framework/ExtensionFoundation", RTLD_NOW) }
         guard let type = NSClassFromString("NSExtension") else { fail("iOS 未提供 JIT 辅助组件所需的扩展服务"); return }
         let factory = unsafeBitCast(type as AnyObject, to: LRExtensionClassShim.self)
-        guard let found = try? factory.extension(withIdentifier: identifier) else { fail("iOS could not find the JIT helper (\(identifier)). Reinstall LinuxRunner with its app extensions."); return }
+        guard let found = try? factory.extension(withIdentifier: identifier) else { fail("iOS 找不到 JIT 助手（\(identifier)）。请重新安装 LinuxRunner 及其 App 扩展。"); return }
         let shim = unsafeBitCast(found, to: LRExtensionShim.self)
         live.append(found)
         var finished = false
@@ -1580,7 +1580,7 @@ enum RemotePairingPort {
         phase = .pin(pin)
         if UIApplication.shared.applicationState != .active {
             let content = UNMutableNotificationContent()
-            content.title = "LinuxRunner pairing code: \(pin)"; content.body = "Enter this code on your \(Self.deviceKind) to finish pairing."
+            content.title = "LinuxRunner 配对码：\(pin)"; content.body = "在你的 \(Self.deviceKind) 上输入此代码以完成配对。"
             UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "lr-pairing", content: content, trigger: nil))
         }
     }
@@ -1594,7 +1594,7 @@ enum RemotePairingPort {
                 LRRuntimeBridge.logCategory("JIT", event: "机内配对已完成")
             } else { phase = .failed("配对完成，但 LinuxRunner 无法保存配对文件") }
         case 2: if active { phase = .idle }
-        default: phase = .failed(message.map { "Pairing failed: \($0)" } ?? "配对失败，请重试")
+        default: phase = .failed(message.map { "配对失败：\($0)" } ?? "配对失败，请重试")
         }
         if grace != .invalid { UIApplication.shared.endBackgroundTask(grace); grace = .invalid }
     }
@@ -1726,7 +1726,7 @@ final class IPhoneBridge: NSObject, UIImagePickerControllerDelegate, UINavigatio
         case "open":
             let target = text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let url = URL(string: target), let scheme = url.scheme?.lowercased(), ["http", "https", "mailto", "tel", "sms", "maps", "facetime"].contains(scheme) else {
-                finish(false, "", "only http, https, mailto, tel, sms, maps and facetime links can be opened"); return
+                finish(false, "", "仅可打开 http、https、mailto、tel、sms、maps 和 facetime 链接"); return
             }
             UIApplication.shared.open(url) { opened in finish(opened, "", opened ? "" : "iOS 无法打开该链接") }
         case "share":
