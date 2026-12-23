@@ -1,7 +1,7 @@
 workflows:
   linuxrunner-zh-hans:
     name: Build LinuxRunner (Simplified Chinese)
-    max_build_duration: 180
+    max_build_duration: 120
     instance_type: mac_mini_m2
     environment:
       xcode: latest
