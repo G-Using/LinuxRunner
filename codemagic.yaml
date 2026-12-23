@@ -11,11 +11,19 @@ workflows:
       - name: Install build prerequisites
         script: |
           brew install meson ninja lld cmake
+          export PATH="/opt/homebrew/bin:$HOME/.cargo/bin:$PATH"
+          if command -v rustup >/dev/null 2>&1; then
+            rustup target add aarch64-apple-ios
+          else
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+            "$HOME/.cargo/bin/rustup" target add aarch64-apple-ios
+          fi
       - name: Initialize pinned submodules
         script: |
           git submodule update --init --recursive --checkout -- deps/libapps deps/libarchive deps/glslang deps/spirv-cross
       - name: Build unsigned (ad-hoc) IPA
         script: |
+          export PATH="/opt/homebrew/bin:$HOME/.cargo/bin:$PATH"
           scripts/build-ipa.sh --unsigned
     artifacts:
       - build/releases/LinuxRunner.ipa
