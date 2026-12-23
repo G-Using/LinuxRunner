@@ -33,32 +33,32 @@ enum AlarmSignature {
         let fpr = Insecure.SHA1.hash(data: header).map { String(format: "%02X", $0) }.joined()
         guard fpr == fingerprint else { throw ArchInstallError.failure("Embedded Arch Linux ARM key does not match its fingerprint.") }
         var cursor = 6
-        guard let n = mpi(body, &cursor), let e = mpi(body, &cursor) else { throw ArchInstallError.failure("Embedded Arch Linux ARM key is malformed.") }
+        guard let n = mpi(body, &cursor), let e = mpi(body, &cursor) else { throw ArchInstallError.failure("内嵌的 Arch Linux ARM 密钥格式有误") }
         let der = sequence(integer(n) + integer(e))   // PKCS#1 RSAPublicKey
         let attributes: [CFString: Any] = [kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeyClass: kSecAttrKeyClassPublic, kSecAttrKeySizeInBits: n.count * 8]
         var error: Unmanaged<CFError>?
-        guard let secKey = SecKeyCreateWithData(der as CFData, attributes as CFDictionary, &error) else { throw ArchInstallError.failure("Arch Linux ARM key could not be loaded.") }
+        guard let secKey = SecKeyCreateWithData(der as CFData, attributes as CFDictionary, &error) else { throw ArchInstallError.failure("无法加载 Arch Linux ARM 密钥") }
         return Key(secKey: secKey, modulusBytes: n.count)
     }
 
     /// Verifies a detached binary signature over the file. Throws on any failure.
     static func verify(file: URL, signature: Data, key: Key) throws {
         var c = 0
-        guard let packet = packetBody(signature, &c, expectedTag: 2) else { throw ArchInstallError.failure("Invalid package signature packet.") }
+        guard let packet = packetBody(signature, &c, expectedTag: 2) else { throw ArchInstallError.failure("软件包签名数据包无效") }
         guard packet.count > 10, packet[0] == 4, packet[1] == 0x00, packet[2] == 1, [8, 10].contains(packet[3]) else { throw ArchInstallError.failure("Unsupported package signature (need v4 RSA binary signature, SHA-256/512).") }
         let hashedLength = Int(packet[4]) << 8 | Int(packet[5])
-        guard 6 + hashedLength + 2 <= packet.count else { throw ArchInstallError.failure("Truncated package signature.") }
+        guard 6 + hashedLength + 2 <= packet.count else { throw ArchInstallError.failure("软件包签名被截断") }
         let hashed = packet.subdata(in: 6..<(6 + hashedLength))
         let unhashedLength = Int(packet[6 + hashedLength]) << 8 | Int(packet[7 + hashedLength])
         var p = 8 + hashedLength + unhashedLength
-        guard p + 2 <= packet.count else { throw ArchInstallError.failure("Truncated package signature.") }
+        guard p + 2 <= packet.count else { throw ArchInstallError.failure("软件包签名被截断") }
         let unhashed = packet.subdata(in: (8 + hashedLength)..<p)
         let left16 = packet.subdata(in: p..<(p + 2)); p += 2
-        guard let sig = mpi(packet, &p) else { throw ArchInstallError.failure("Truncated package signature.") }
+        guard let sig = mpi(packet, &p) else { throw ArchInstallError.failure("软件包签名被截断") }
         // Issuer must be the Arch Linux ARM key; unknown critical subpackets reject.
         let issuer = try subpackets(hashed, critical: true) + (try subpackets(unhashed, critical: false))
         let keyID = String(fingerprint.suffix(16))
-        guard issuer.contains(fingerprint) || issuer.contains(keyID) else { throw ArchInstallError.failure("Package is not signed by the Arch Linux ARM key.") }
+        guard issuer.contains(fingerprint) || issuer.contains(keyID) else { throw ArchInstallError.failure("该软件包未由 Arch Linux ARM 密钥签名") }
         var trailer = Data(packet.prefix(6 + hashedLength))
         trailer.append(contentsOf: [0x04, 0xff]); let l = UInt32(6 + hashedLength)
         trailer.append(contentsOf: [UInt8(l >> 24), UInt8((l >> 16) & 0xff), UInt8((l >> 8) & 0xff), UInt8(l & 0xff)])
@@ -74,7 +74,7 @@ enum AlarmSignature {
         guard digest.prefix(2) == left16 else { throw ArchInstallError.failure("Package signature does not match the file.") }
         let padded = Data(repeating: 0, count: max(0, key.modulusBytes - sig.count)) + sig
         var error: Unmanaged<CFError>?
-        guard SecKeyVerifySignature(key.secKey, algorithm, digest as CFData, padded as CFData, &error) else { throw ArchInstallError.failure("Package signature is invalid.") }
+        guard SecKeyVerifySignature(key.secKey, algorithm, digest as CFData, padded as CFData, &error) else { throw ArchInstallError.failure("软件包签名无效") }
     }
 
     // MARK: OpenPGP encoding helpers
@@ -107,7 +107,7 @@ enum AlarmSignature {
             let l0 = Int(d[c]); c += 1; var len = 0
             if l0 < 192 { len = l0 } else if l0 < 255 { guard c < d.count else { break }; len = ((l0 - 192) << 8) + Int(d[c]) + 192; c += 1 }
             else { guard c + 4 <= d.count else { break }; len = d[c..<(c + 4)].reduce(0) { $0 << 8 | Int($1) }; c += 4 }
-            guard len >= 1, c + len <= d.count else { throw ArchInstallError.failure("Malformed signature subpacket.") }
+            guard len >= 1, c + len <= d.count else { throw ArchInstallError.failure("签名子数据包格式有误") }
             let type = Int(d[c] & 0x7f), isCritical = d[c] & 0x80 != 0
             let value = d.subdata(in: (c + 1)..<(c + len)); c += len
             switch type {
@@ -197,21 +197,21 @@ private final class ArchCancellation: @unchecked Sendable {
 
 @MainActor final class ArchInstaller: ObservableObject {
     static let mirrors = ["https://fl.us.mirror.archlinuxarm.org/aarch64", "https://de.mirror.archlinuxarm.org/aarch64", "https://eu.mirror.archlinuxarm.org/aarch64"]
-    @Published var message = "Arch Linux ARM (aarch64) · official signed packages · experimental"
+    @Published var message = "Arch Linux ARM（aarch64）· 官方签名软件包 · 实验性"
     @Published var fraction = 0.0 { didSet { if let longTask { LongTaskCenter.shared.update(longTask, detail: message, fraction: fraction) } } }
     private var longTask: String?
     private func trackLongTask(_ title: String) {
         if running { longTask = LongTaskCenter.shared.begin(title: title, detail: message, userStarted: true) }
         else if let token = longTask { longTask = nil; LongTaskCenter.shared.end(token, success: failure == nil, message: failure ?? message) }
     }
-    @Published var running = false { didSet { if running != oldValue { running ? LRRuntimeBridge.beginAwake("arch-install") : LRRuntimeBridge.endAwake("arch-install"); trackLongTask("Installing Arch Linux ARM") } } }
+    @Published var running = false { didSet { if running != oldValue { running ? LRRuntimeBridge.beginAwake("arch-install") : LRRuntimeBridge.endAwake("arch-install"); trackLongTask("正在安装 Arch Linux ARM") } } }
     @Published var failure: String?
     private var operation: Task<Void, Never>?
     private var cancellation = ArchCancellation()
     func cancel() { cancellation.cancel(); operation?.cancel() }
 
     private static func fetch(_ path: String, to destination: URL) async throws {
-        var lastError = "no mirror reachable"
+        var lastError = "没有可连接的镜像"
         for mirror in mirrors {
             guard let url = URL(string: mirror + "/" + path) else { continue }
             do {
@@ -237,12 +237,12 @@ private final class ArchCancellation: @unchecked Sendable {
                 let key = try AlarmSignature.key()
                 let base = LRRuntimeBridge.managedStorageURL()
                 let available = try base.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage ?? 0
-                guard available >= Int64(1536) * 1024 * 1024 else { throw ArchInstallError.failure("At least 1.5 GB of available storage is required.") }
+                guard available >= Int64(1536) * 1024 * 1024 else { throw ArchInstallError.failure("至少需要 1.5 GB 可用存储空间") }
                 let cache = base.appendingPathComponent("downloads/archlinuxarm-aarch64", isDirectory: true)
                 let temporary = base.appendingPathComponent("installer-temporary", isDirectory: true)
                 try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
                 try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
-                message = "Reading the Arch Linux ARM package index"
+                message = "正在读取 Arch Linux ARM 软件包索引"
                 var packages: [String: ArchPackage] = [:]
                 for repo in ["core", "alarm", "extra"] {
                     try Task.checkCancellation()
@@ -279,12 +279,12 @@ private final class ArchCancellation: @unchecked Sendable {
                 let root = UUID().uuidString.lowercased()
                 let archive = temporary.appendingPathComponent("\(root).tar.gz")
                 defer { try? FileManager.default.removeItem(at: archive) }
-                message = "Assembling verified Arch Linux ARM packages"
+                message = "正在组装已验证的 Arch Linux ARM 软件包"
                 try await Task.detached(priority: .utility) {
                     try LRRuntimeBridge.assembleArchPackages(paths, localNames: names, localDescriptions: descriptions, toArchive: archive,
                                                              progress: { value in Task { @MainActor in self.fraction = 0.6 + value * 0.2 } }, cancel: { token.check() })
                 }.value
-                message = "Importing isolated Arch Linux ARM filesystem"
+                message = "正在导入隔离的 Arch Linux ARM 文件系统"
                 let sha = try DebianInstaller.sha256(archive)
                 let metadata = ["distributionID": "arch", "distribution": "Arch Linux ARM", "version": "rolling", "packageManager": "pacman", "defaultShell": "/bin/bash"]
                 try await Task.detached(priority: .utility) {
@@ -295,16 +295,16 @@ private final class ArchCancellation: @unchecked Sendable {
                 environment.distribution = "Arch Linux ARM"; environment.distributionID = "arch"; environment.packageManager = "pacman"
                 environment.rootfsVersion = "rolling"; environment.defaultShell = "/bin/bash"
                 environment.installationState = "Imported; first-boot initialization runs automatically"
-                environment.guiAvailability = "Not checked"; environment.desktopAvailability = "Desktop components not installed"
+                environment.guiAvailability = "未检查"; environment.desktopAvailability = "未安装桌面组件"
                 completion(environment)
                 message = "Imported. Select Arch Linux ARM for the next launch; initialization runs automatically."
                 fraction = 1
-                LRRuntimeBridge.logCategory("INSTALL", event: "Arch Linux ARM verified package import completed")
+                LRRuntimeBridge.logCategory("INSTALL", event: "Arch Linux ARM 已验证软件包导入完成")
             } catch {
-                failure = error is CancellationError || token.check() ? "Installation cancelled. Verified downloads are kept for retry." : error.localizedDescription
+                failure = error is CancellationError || token.check() ? "安装已取消，已验证的下载文件将保留以便重试" : error.localizedDescription
                 DiagnosticCenter.installer(0, message: "stage=arch_installer_failure reason=\(failure ?? error.localizedDescription)")
                 DiagnosticCenter.flush()
-                LRRuntimeBridge.logCategory("INSTALL", event: failure ?? "Arch installation failed")
+                LRRuntimeBridge.logCategory("INSTALL", event: failure ?? "Arch 安装失败")
             }
         }
     }
@@ -315,12 +315,12 @@ struct ArchInstallerView: View {
     let completion: (LinuxEnvironment) -> Void
     var body: some View {
         List {
-            Text("Arch Linux ARM · aarch64 · rolling release")
-            Text("Experimental. Downloads official Arch Linux ARM packages; each must match its SHA-256 and carry a valid signature by the Arch Linux ARM Build System key. Use Set Up Linux to configure an account and install X11 desktop components. Wayland is not supported. Requires 1.5 GB free space. Existing environments are kept.").font(.footnote)
+            Text("Arch Linux ARM · aarch64 · 滚动发行版")
+            Text("实验性。下载官方 Arch Linux ARM 软件包，逐个校验 SHA-256，并验证 Arch Linux ARM Build System 密钥签名。使用「设置 Linux」配置账户并安装 X11 桌面组件。不支持 Wayland。需要 1.5 GB 可用空间。现有环境会保留。").font(.footnote)
             Text(installer.message)
-            if installer.running { ProgressView(value: installer.fraction); Button("Cancel Installation") { installer.cancel() } }
-            else { Button("Install Arch Linux ARM") { installer.install(completion: completion) } }
+            if installer.running { ProgressView(value: installer.fraction); Button("取消安装") { installer.cancel() } }
+            else { Button("安装 Arch Linux ARM") { installer.install(completion: completion) } }
             if let failure = installer.failure { Text(failure).foregroundColor(.red) }
-        }.navigationTitle("Install Arch Linux ARM")
+        }.navigationTitle("安装 Arch Linux ARM")
     }
 }

@@ -145,7 +145,7 @@ import Darwin
             if active(environments[index]) {
                 environments[index].lastBootResult = "Runtime running; application acceptance recorded separately"
                 if ["debian", "ubuntu", "arch", "fedora", "kali", "steamos"].contains(environments[index].distributionID ?? "") {
-                    environments[index].installationState = FileManager.default.fileExists(atPath: LRRuntimeBridge.rootURL(environments[index].rootfsName).appendingPathComponent("data/var/lib/linuxrunner/initialized").path) ? "Base packages configured" : "First-start configuration pending; setup may require repair"
+                    environments[index].installationState = FileManager.default.fileExists(atPath: LRRuntimeBridge.rootURL(environments[index].rootfsName).appendingPathComponent("data/var/lib/linuxrunner/initialized").path) ? "基础软件包已配置" : "First-start configuration pending; setup may require repair"
                     let support = LRRuntimeBridge.exchangeURL(environments[index].rootfsName).appendingPathComponent(".linuxrunner/gui")
                     if let profile = try? String(contentsOf: support.appendingPathComponent("profile-check.result"), encoding: .utf8) {
                         let first = profile.components(separatedBy: .newlines).first ?? ""
@@ -254,16 +254,16 @@ private struct SetPasswordSheet: View {
     var body: some View {
         NavigationView {
             Form {
-                SecureField("New password", text: $password).textContentType(.newPassword)
-                SecureField("Confirm password", text: $confirmation).textContentType(.newPassword)
+                SecureField("新密码", text: $password).textContentType(.newPassword)
+                SecureField("确认密码", text: $confirmation).textContentType(.newPassword)
                 if !confirmation.isEmpty && password != confirmation { Text("The passwords do not match.").foregroundStyle(.orange) }
                 if let working { HStack(spacing: 10) { ProgressView(); Text(working) } }
                 if let problem { Text(problem).foregroundStyle(.red) }
             }
-            .navigationTitle("Password for \(name)")
+            .navigationTitle("\(name) 的密码")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(working != nil) }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() }.disabled(working != nil) }
+                ToolbarItem(placement: .confirmationAction) { Button("保存") {
                     working = "Preparing"; problem = nil
                     LRRuntimeBridge.setLinuxPassword(name, password: password, progress: { working = $0 }) { error in
                         working = nil
@@ -301,13 +301,13 @@ private struct LinuxUsersView: View {
 
     var body: some View {
         List {
-            Section("Active Linux Environment") {
+            Section("当前 Linux 环境") {
                 Text(LRRuntimeBridge.activeRootName()).font(.caption).foregroundColor(.secondary)
-                Text("New ordinary terminals log in as the selected user using the distribution's su. Existing terminals, managed desktops and administrative/package launches retain their identity.").font(.footnote)
-                Text("Linux UID permissions apply inside LinuxRunner. Accounts do not create separate iOS security identities.").font(.footnote).foregroundColor(.secondary)
+                Text("新建的普通终端会使用发行版的 su 以所选用户登录。已有终端、受管桌面及管理/软件包启动保持原身份。").font(.footnote)
+                Text("Linux UID 权限仅在 LinuxRunner 内部生效。账户不会创建独立的 iOS 安全身份。").font(.footnote).foregroundColor(.secondary)
             }
-            Section("Default Linux Session User") {
-                Picker("Login account", selection: $selected) {
+            Section("默认 Linux 会话用户") {
+                Picker("登录账户", selection: $selected) {
                     ForEach(accounts, id: \.self) { account in
                         Text("\(account["name"] ?? "") · UID \(account["uid"] ?? "")").tag(account["name"] ?? "")
                     }
@@ -315,7 +315,7 @@ private struct LinuxUsersView: View {
                         Text(selected + " (not available)").tag(selected)
                     }
                 }
-                Button("Use for New Sessions") {
+                Button("用于新会话") {
                     do { _ = try LRRuntimeBridge.setDefaultLinuxUser(selected) }
                     catch { self.error = error.localizedDescription }
                 }.disabled(!running || !accounts.contains(where: { $0["name"] == selected }))
@@ -325,50 +325,50 @@ private struct LinuxUsersView: View {
                 }.disabled(!running || !accounts.contains(where: { $0["name"] == selected }))
             }
             Section("Create Linux User") {
-                TextField("Username", text: $username).autocorrectionDisabled().textInputAutocapitalization(.never).textContentType(.username)
-                SecureField("Password", text: $newPassword).textContentType(.newPassword)
-                SecureField("Confirm password", text: $newConfirmation).textContentType(.newPassword)
-                Toggle("Administrator (can use sudo)", isOn: $newAdministrator)
-                Button("Create Account") { createNative() }
+                TextField("用户名", text: $username).autocorrectionDisabled().textInputAutocapitalization(.never).textContentType(.username)
+                SecureField("密码", text: $newPassword).textContentType(.newPassword)
+                SecureField("确认密码", text: $newConfirmation).textContentType(.newPassword)
+                Toggle("管理员（可使用 sudo）", isOn: $newAdministrator)
+                Button("创建账户") { createNative() }
                     .disabled(!running || creating != nil || username.isEmpty || newPassword.isEmpty || newPassword != newConfirmation)
                 if let creating { HStack(spacing: 10) { ProgressView(); Text(creating) } }
-                Text("Account tools (and sudo for administrators) are installed automatically if this environment lacks them. LinuxRunner sends only Linux's own password hash and stores no password.").font(.caption).foregroundColor(.secondary)
+                Text("若此环境缺少账户工具（管理员还含 sudo），将自动安装。LinuxRunner 只发送 Linux 自身的密码哈希，不保存密码。").font(.caption).foregroundColor(.secondary)
             }
-            Section("Manage Accounts") {
+            Section("管理账户") {
                 ForEach(accounts, id: \.self) { account in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(account["name"] ?? "").font(.headline)
                         Text("UID \(account["uid"] ?? "") · GID \(account["gid"] ?? "") · \(account["home"] ?? "")").font(.caption)
-                        Button("Set Password…") { passwordFor = PasswordTarget(name: account["name"] ?? "") }.disabled(!running)
+                        Button("设置密码…") { passwordFor = PasswordTarget(name: account["name"] ?? "") }.disabled(!running)
                         if (Int(account["uid"] ?? "") ?? 0) >= 1000 {
-                            Button("Remove Account — Keep Home…", role: .destructive) {
+                            Button("移除账户 — 保留主目录…", role: .destructive) {
                                 removeName = account["name"] ?? ""
                                 confirmRemove = true
                             }.disabled(!running || account["name"] == LRRuntimeBridge.defaultLinuxUser())
                         }
                     }
                 }
-                Button("Refresh Accounts", action: refresh).disabled(!running)
-                Text("System users without a login shell are omitted. Removing an account preserves its home and files; their numeric ownership remains. System accounts and the default login are protected.").font(.caption).foregroundColor(.secondary)
+                Button("刷新账户", action: refresh).disabled(!running)
+                Text("无登录 shell 的系统用户不显示。移除账户会保留其主目录与文件及原有数字属主。系统账户与默认登录受保护。").font(.caption).foregroundColor(.secondary)
             }
-            if let error { Section("Account Operation") { Text(error).foregroundColor(.red) } }
+            if let error { Section("账户操作") { Text(error).foregroundColor(.red) } }
         }
-        .navigationTitle("Linux Users")
+        .navigationTitle("Linux 用户")
         .onAppear(perform: refresh)
         .sheet(item: $passwordFor) { target in SetPasswordSheet(name: target.name) }
-        .confirmationDialog("Create \(username) in the active Linux environment?", isPresented: $confirmCreate, titleVisibility: .visible) {
-            Button("Create User") {
+        .confirmationDialog("在当前 Linux 环境中创建 \(username)？", isPresented: $confirmCreate, titleVisibility: .visible) {
+            Button("创建用户") {
                 do { session = TerminalPresentation(controller: try LRRuntimeBridge.createLinuxUser(username)) }
                 catch { self.error = error.localizedDescription }
             }
         }
-        .confirmationDialog("Remove \(removeName) and keep its home?", isPresented: $confirmRemove, titleVisibility: .visible) {
-            Button("Remove Account — Keep Home", role: .destructive) {
+        .confirmationDialog("移除 \(removeName) 并保留其主目录？", isPresented: $confirmRemove, titleVisibility: .visible) {
+            Button("移除账户 — 保留主目录", role: .destructive) {
                 do { session = TerminalPresentation(controller: try LRRuntimeBridge.removeLinuxUserKeepingHome(removeName)) }
                 catch { self.error = error.localizedDescription }
             }
         } message: {
-            Text("The distribution updates its account databases. Home directories and files remain, with their existing numeric ownership. Close this user's sessions first. No forced deletion is used.")
+            Text("发行版会更新其账户数据库。主目录与文件保留，原有数字属主不变。请先关闭该用户的会话。不会强制删除。")
         }
         .sheet(item: $session, onDismiss: refresh) { item in
             TerminalScreen(controller: item.controller)
@@ -431,11 +431,11 @@ struct ManagerView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             NavigationView { home }.navigationViewStyle(.stack)
-                .tabItem { Label("Home", systemImage: "house") }.tag(0)
+                .tabItem { Label("主页", systemImage: "house") }.tag(0)
             NavigationView { distributions }.navigationViewStyle(.stack)
-                .tabItem { Label("Distributions", systemImage: "square.stack.3d.up") }.tag(1)
+                .tabItem { Label("发行版", systemImage: "square.stack.3d.up") }.tag(1)
             NavigationView { preferences }.navigationViewStyle(.stack)
-                .tabItem { Label("Settings", systemImage: "slider.horizontal.3") }.tag(3)
+                .tabItem { Label("设置", systemImage: "slider.horizontal.3") }.tag(3)
         }
         .overlay(alignment: .bottom) { InstallProgressCard() }
         .accentColor(Color(red: 0.36, green: 0.68, blue: 0.98))
@@ -464,19 +464,19 @@ struct ManagerView: View {
             SetupWizardView(manager: manager, openDesktop: { desktopAfterSetup = true })
         }
         .onReceive(sessionTimer) { _ in if phase == .active { desktopSummary = LRRuntimeBridge.desktopSessionSummary() } }
-        .alert("Delete Distribution?", isPresented: Binding(get: { pendingDistributionDeletion != nil }, set: { if !$0 { pendingDistributionDeletion = nil } })) {
-            Button("Cancel", role: .cancel) { pendingDistributionDeletion = nil }
-            Button("Delete Distribution", role: .destructive) {
+        .alert("删除发行版？", isPresented: Binding(get: { pendingDistributionDeletion != nil }, set: { if !$0 { pendingDistributionDeletion = nil } })) {
+            Button("取消", role: .cancel) { pendingDistributionDeletion = nil }
+            Button("删除发行版", role: .destructive) {
                 if let environment = pendingDistributionDeletion { manager.delete(environment) }
                 pendingDistributionDeletion = nil
             }
         } message: {
             Text("Permanently delete \(pendingDistributionDeletion?.name ?? "this distribution"), including its packages, Linux home files and exchange files? Export anything you need first. The Shared folder in iOS Files, linked external folders and other distributions are kept.")
         }
-        .alert("Stop Desktop?", isPresented: $confirmStopDesktop) {
-            Button("Cancel", role: .cancel) { }
-            Button("Stop", role: .destructive) { LRRuntimeBridge.stopDesktopSession(); desktopSummary = LRRuntimeBridge.desktopSessionSummary() }
-        } message: { Text("Save documents first. This closes applications owned by the desktop; persistent files and the terminal environment remain.") }
+        .alert("停止桌面？", isPresented: $confirmStopDesktop) {
+            Button("取消", role: .cancel) { }
+            Button("停止", role: .destructive) { LRRuntimeBridge.stopDesktopSession(); desktopSummary = LRRuntimeBridge.desktopSessionSummary() }
+        } message: { Text("请先保存文档。此操作会关闭该桌面下的应用；持久文件与终端环境会保留。") }
         .fullScreenCover(item: $graphical, onDismiss: { desktopSummary = LRRuntimeBridge.desktopSessionSummary() }) { request in NativeController(controller: presentedController(request)) }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("LinuxRunnerRuntimeHalted"))) { _ in
             let halt = LRRuntimeBridge.lastHalt() ?? [:]
@@ -488,7 +488,7 @@ struct ManagerView: View {
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("LinuxRunnerLaunchGraphicalApplication"))) { note in
             // Modes (Arcadia): open an application inside the desktop.
             guard LRRuntimeBridge.isRunning(), let info = note.userInfo, let executable = info["executable"] as? String else { return }
-            _ = LRRuntimeBridge.desktopTraceBegin("modes launch")
+            _ = LRRuntimeBridge.desktopTraceBegin("模式启动")
             graphical = GraphicalRequest(desktop: true, launch: ["requestID": UUID().uuidString, "executable": executable,
                                                                  "arguments": info["arguments"] as? [String] ?? [], "directory": info["directory"] as? String ?? "/root",
                                                                  "environment": [String: String]()])
@@ -514,7 +514,7 @@ struct ManagerView: View {
             transfer(result: result, root: root)
         }
         .alert("LinuxRunner", isPresented: Binding(get: { manager.error != nil }, set: { if !$0 { DispatchQueue.main.async { manager.error = nil } } })) {
-            Button("OK") { manager.error = nil }
+            Button("确定") { manager.error = nil }
         } message: { Text(manager.error ?? "") }
         .onChange(of: phase) { _ in manager.refresh() }
     }
@@ -523,10 +523,10 @@ struct ManagerView: View {
     /// Requested renderer, refined by what the latest session actually reported.
     private var graphicsStatus: String {
         // The Linux GPU device (Metal, virgl) when this run actually has it.
-        if LRRuntimeBridge.virglActive() { return "Metal GPU · Experimental" }
+        if LRRuntimeBridge.virglActive() { return "Metal GPU · 实验性" }
         let requested = graphicsMode == "mesa-metal-resident" ? "GPU-Resident Metal" : graphicsMode == "mesa-metal-verify" ? "Metal Verification" : "Software"
         guard let routing = LRRuntimeBridge.graphicsSummary()["routing"] as? String else { return requested }
-        if routing.contains("reason=") { return requested + " · fell back to software" }
+        if routing.contains("reason=") { return requested + " · 已回退到软件渲染" }
         return routing.contains("active=mesa ") || routing.hasSuffix("active=mesa") ? "Software" : requested + " · active"
     }
     private func statusRow(_ title: String, systemImage: String, value: String, color: Color) -> some View {
@@ -537,8 +537,8 @@ struct ManagerView: View {
         let keys = UserDefaults.standard.stringArray(forKey: "LinuxRunner.launcher." + LRRuntimeBridge.activeRootName() + ".recent") ?? []
         return keys.prefix(6).compactMap { key in manager.graphical.first { $0.launchKey == key } }
     }
-    private func openDesktop() { _ = LRRuntimeBridge.desktopTraceBegin("open-desktop button"); graphical = GraphicalRequest(desktop: true, launch: nil) }
-    private func openGUITest() { LRRuntimeBridge.desktopTrace("gui-test", result: "info", detail: "Standalone GUI Test opened"); graphical = GraphicalRequest(desktop: false, launch: nil) }
+    private func openDesktop() { _ = LRRuntimeBridge.desktopTraceBegin("打开桌面按钮"); graphical = GraphicalRequest(desktop: true, launch: nil) }
+    private func openGUITest() { LRRuntimeBridge.desktopTrace("gui-test", result: "info", detail: "独立 GUI 测试已打开"); graphical = GraphicalRequest(desktop: false, launch: nil) }
     /// Built when the full-screen cover presents; records which controller the
     /// presentation actually received (desktop or GUI Test) for the timeline.
     private func presentedController(_ request: GraphicalRequest) -> UIViewController {
@@ -583,7 +583,7 @@ struct ManagerView: View {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("LinuxRunner").font(.system(size: 30, weight: .bold, design: .rounded))
-                        Text(activeEnvironment?.name ?? "No Linux selected").font(.subheadline).foregroundColor(.secondary).lineLimit(1)
+                        Text(activeEnvironment?.name ?? "未选择 Linux").font(.subheadline).foregroundColor(.secondary).lineLimit(1)
                     }
                     Spacer()
                     HomeStatus(phase: desktopPhase, open: LRRuntimeBridge.isRunning() ? openDesktop : nil, stop: desktopAlive ? { confirmStopDesktop = true } : nil)
@@ -605,14 +605,14 @@ struct ManagerView: View {
                 }
                 HStack(spacing: 14) {
                     homeTile("Terminal", "terminal.fill", [.gray, .black], large: true, enabled: activeEnvironment != nil) { if let environment = activeEnvironment { openTerminal(environment) } }
-                    NavigationLink(destination: AppStoreView(manager: manager, run: run)) { HomeTile(title: "App Store", symbol: "bag.fill", colors: [.blue, .indigo], large: true) }
+                    NavigationLink(destination: AppStoreView(manager: manager, run: run)) { HomeTile(title: "应用商店", symbol: "bag.fill", colors: [.blue, .indigo], large: true) }
                         .buttonStyle(HomeTileStyle()).disabled(activeEnvironment == nil).accessibilityIdentifier("App Store")
                 }
                 // System tools, as large cards with Terminal and App Store.
                 HStack(spacing: 14) {
-                    NavigationLink(destination: SystemResourcesView()) { HomeTile(title: "CPU & Memory", symbol: "memorychip.fill", colors: [.purple, .indigo], large: true) }
-                        .buttonStyle(HomeTileStyle()).accessibilityIdentifier("CPU & Memory")
-                    homeTile("Task Manager", "chart.line.uptrend.xyaxis", [.yellow, .orange], large: true, enabled: LRRuntimeBridge.isRunning()) { showTaskManager = true }
+                    NavigationLink(destination: SystemResourcesView()) { HomeTile(title: "CPU 与内存", symbol: "memorychip.fill", colors: [.purple, .indigo], large: true) }
+                        .buttonStyle(HomeTileStyle()).accessibilityIdentifier("CPU 与内存")
+                    homeTile("任务管理器", "chart.line.uptrend.xyaxis", [.yellow, .orange], large: true, enabled: LRRuntimeBridge.isRunning()) { showTaskManager = true }
                 }
                 .fullScreenCover(isPresented: $showTaskManager) { TaskManagerView() }
                 // A plain row, not a LazyVGrid: navigation links inside lazily
@@ -620,11 +620,11 @@ struct ManagerView: View {
                 // (the whole row "froze" going GPU -> back -> Devices).
                 HStack(alignment: .top, spacing: 14) {
                     if let environment = activeEnvironment {
-                        NavigationLink(destination: files(environment)) { HomeTile(title: "Files", symbol: "folder.fill", colors: [.cyan, .blue]) }.buttonStyle(HomeTileStyle())
-                    } else { HomeTile(title: "Files", symbol: "folder.fill", colors: [.cyan, .blue]).opacity(0.4) }
+                        NavigationLink(destination: files(environment)) { HomeTile(title: "文件", symbol: "folder.fill", colors: [.cyan, .blue]) }.buttonStyle(HomeTileStyle())
+                    } else { HomeTile(title: "文件", symbol: "folder.fill", colors: [.cyan, .blue]).opacity(0.4) }
                     NavigationLink(destination: GraphicsSettingsView()) { HomeTile(title: "GPU", symbol: "cpu.fill", colors: [.green, .teal], badge: gpuInUse) }.buttonStyle(HomeTileStyle())
-                    NavigationLink(destination: DevicesView()) { HomeTile(title: "Devices", symbol: "cable.connector", colors: [.orange, .red]) }.buttonStyle(HomeTileStyle())
-                    NavigationLink(destination: GuestCrashListView()) { HomeTile(title: "Diagnostics", symbol: "stethoscope", colors: [.pink, .purple]) }.buttonStyle(HomeTileStyle())
+                    NavigationLink(destination: DevicesView()) { HomeTile(title: "设备", symbol: "cable.connector", colors: [.orange, .red]) }.buttonStyle(HomeTileStyle())
+                    NavigationLink(destination: GuestCrashListView()) { HomeTile(title: "诊断", symbol: "stethoscope", colors: [.pink, .purple]) }.buttonStyle(HomeTileStyle())
                 }
                 HomeTasks(center: LongTaskCenter.shared)
                 if !LRRuntimeBridge.isRunning() && !startingRuntime {
@@ -645,8 +645,8 @@ struct ManagerView: View {
                     if startingRuntime { ProgressView().tint(.white) } else { Image(systemName: running ? "desktopcomputer" : "power").font(.title3.weight(.semibold)) }
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(running ? (desktopAlive ? "Resume Desktop" : "Open Desktop") : startingRuntime ? "Starting Linux…" : "Start Linux").font(.headline)
-                    Text(running ? (desktopPhase == .starting ? "Starting the desktop" : desktopAlive ? "Continue your Linux session" : "Start a graphical session") : "Boot the Linux runtime").font(.caption).opacity(0.85)
+                    Text(running ? (desktopAlive ? "恢复桌面" : "打开桌面") : startingRuntime ? "正在启动 Linux…" : "启动 Linux").font(.headline)
+                    Text(running ? (desktopPhase == .starting ? "Starting the desktop" : desktopAlive ? "Continue your Linux session" : "启动图形会话") : "启动 Linux 运行环境").font(.caption).opacity(0.85)
                 }
                 Spacer()
                 Image(systemName: "chevron.right").font(.headline).opacity(0.7)
@@ -656,7 +656,7 @@ struct ManagerView: View {
         }
         .buttonStyle(HomeTileStyle())
         .disabled(running ? false : (startingRuntime || !LRRuntimeBridge.canStartRuntime()))
-        .accessibilityIdentifier(running ? "Open Desktop" : "Start Linux Runtime")
+        .accessibilityIdentifier(running ? "打开桌面" : "启动 Linux 运行环境")
     }
     /// Green only when applications really use Metal: the last session routed
     /// them to the Metal bridge, or GPU mode on a distribution whose Mesa
@@ -688,9 +688,9 @@ struct ManagerView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Installed").font(.title3.weight(.semibold))
+                    Text("已安装").font(.title3.weight(.semibold))
                     if manager.environments.isEmpty {
-                        Text("No Linux distribution yet. Choose one below.").font(.subheadline).foregroundColor(.secondary)
+                        Text("尚未安装 Linux 发行版，请在下方选择。").font(.subheadline).foregroundColor(.secondary)
                             .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
                     }
@@ -703,34 +703,34 @@ struct ManagerView: View {
                             }
                             .buttonStyle(HomeTileStyle())
                             .contextMenu {
-                                if !manager.active(environment) { Button { LRRuntimeBridge.setNextRootName(environment.rootfsName); manager.refresh() } label: { Label("Use on Next Launch", systemImage: "arrow.uturn.right") } }
-                                Button(role: .destructive) { pendingDistributionDeletion = environment } label: { Label("Delete…", systemImage: "trash") }
+                                if !manager.active(environment) { Button { LRRuntimeBridge.setNextRootName(environment.rootfsName); manager.refresh() } label: { Label("下次启动时使用", systemImage: "arrow.uturn.right") } }
+                                Button(role: .destructive) { pendingDistributionDeletion = environment } label: { Label("删除…", systemImage: "trash") }
                                     .disabled(manager.busy || LRRuntimeBridge.environmentDeletionUnavailableReason(environment.rootfsName) != nil)
                             }
                         }
                     }
                 }
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Add a Distribution").font(.title3.weight(.semibold))
+                    Text("添加发行版").font(.title3.weight(.semibold))
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 158), spacing: 14)], spacing: 14) {
                         ForEach(CatalogDistribution.all) { item in
                             Button { startSetup(item.id) } label: {
                                 CatalogDistributionCard(item: item, installed: manager.environments.contains { ($0.flavor ?? $0.distributionID) == item.id })
                             }
-                            .buttonStyle(HomeTileStyle()).disabled(manager.busy).accessibilityIdentifier("Install \(item.name)")
+                            .buttonStyle(HomeTileStyle()).disabled(manager.busy).accessibilityIdentifier("安装 \(item.name)")
                         }
                     }
-                    if manager.busy { ProgressView("Preparing environment…") }
+                    if manager.busy { ProgressView("正在准备环境…") }
                 }
-                Text("Each distribution keeps its own packages and files. One runs at a time; switching takes effect when LinuxRunner is reopened.")
+                Text("每个发行版各自保存软件包与文件。一次只能运行一个；切换在重新打开 LinuxRunner 后生效。")
                     .font(.footnote).foregroundColor(.secondary)
             }
             .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 96)
             .frame(maxWidth: 980).frame(maxWidth: .infinity)
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
-        .navigationTitle("Distributions")
-        .toolbar { Button { manager.refresh() } label: { Image(systemName: "arrow.clockwise") }.accessibilityLabel("Refresh Distributions") }
+        .navigationTitle("发行版")
+        .toolbar { Button { manager.refresh() } label: { Image(systemName: "arrow.clockwise") }.accessibilityLabel("刷新发行版") }
     }
     private var appVersion: String {
         let info = Bundle.main.infoDictionary
@@ -744,36 +744,36 @@ struct ManagerView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("LinuxRunner").font(.title3.weight(.semibold))
                         Text(appVersion).font(.subheadline).foregroundColor(.secondary)
-                        Text(activeEnvironment.map { "\($0.name) · ARM64" } ?? "No Linux running").font(.caption).foregroundColor(.secondary)
+                        Text(activeEnvironment.map { "\($0.name) · ARM64" } ?? "Linux 未运行").font(.caption).foregroundColor(.secondary)
                     }
                 }.padding(.vertical, 6)
             }
             Section {
                 NavigationLink(destination: ModesView()) {
                     HStack {
-                        SettingsLabel("LinuxRunner Modes", "sparkles", .purple)
+                        SettingsLabel("LinuxRunner 模式", "sparkles", .purple)
                         Spacer()
-                        Text("Agent · RDP · SSH · more").font(.caption).foregroundColor(.secondary)
+                        Text("Agent · RDP · SSH · 更多").font(.caption).foregroundColor(.secondary)
                     }
                 }
-                Picker(selection: $appearance) { Text("Dark").tag("dark"); Text("Light").tag("light"); Text("System").tag("system") } label: { SettingsLabel("Appearance", "circle.lefthalf.filled", .indigo) }
-                Toggle(isOn: $keepScreenAwake) { SettingsLabel("Keep Screen Awake", "sun.max.fill", .orange) }
-                Toggle(isOn: Binding(get: { LongTaskCenter.notificationsEnabled }, set: { LongTaskCenter.notificationsEnabled = $0 })) { SettingsLabel("Notify When Tasks Finish", "bell.badge.fill", .red) }
-                Toggle(isOn: $keepRunningInBackground) { SettingsLabel("Keep Linux Running in Background", "infinity", .green) }
+                Picker(selection: $appearance) { Text("深色").tag("dark"); Text("浅色").tag("light"); Text("跟随系统").tag("system") } label: { SettingsLabel("外观", "circle.lefthalf.filled", .indigo) }
+                Toggle(isOn: $keepScreenAwake) { SettingsLabel("保持屏幕常亮", "sun.max.fill", .orange) }
+                Toggle(isOn: Binding(get: { LongTaskCenter.notificationsEnabled }, set: { LongTaskCenter.notificationsEnabled = $0 })) { SettingsLabel("任务完成时通知", "bell.badge.fill", .red) }
+                Toggle(isOn: $keepRunningInBackground) { SettingsLabel("后台保持 Linux 运行", "infinity", .green) }
                     .onChange(of: keepRunningInBackground) { BackgroundRunner.shared.apply($0) }
                 Picker(selection: Binding(get: { InstallScreensaver.minutes }, set: { InstallScreensaver.minutes = $0 })) {
-                    Text("Off").tag(0); Text("3 minutes").tag(3); Text("4 minutes").tag(4); Text("5 minutes").tag(5)
-                } label: { SettingsLabel("Install Screensaver", "moon.zzz.fill", .purple) }
-            } header: { Text("General") }
-            Section("Desktop & Display") {
-                Button { desktopSettings = true } label: { SettingsLabel("Desktop Settings", "display", .blue) }.foregroundColor(.primary)
-                NavigationLink(destination: DesktopEnvironmentView()) { SettingsLabel("Desktop Environment", "macwindow.on.rectangle", .teal) }
-                NavigationLink(destination: DesktopPreferencesView()) { SettingsLabel("Display and Gestures", "hand.tap.fill", .cyan) }
-                NavigationLink(destination: AudioSettingsView()) { SettingsLabel("Audio", "speaker.wave.2.fill", .pink) }
+                    Text("关闭").tag(0); Text("3 分钟").tag(3); Text("4 分钟").tag(4); Text("5 分钟").tag(5)
+                } label: { SettingsLabel("安装屏幕保护程序", "moon.zzz.fill", .purple) }
+            } header: { Text("通用") }
+            Section("桌面与显示") {
+                Button { desktopSettings = true } label: { SettingsLabel("桌面设置", "display", .blue) }.foregroundColor(.primary)
+                NavigationLink(destination: DesktopEnvironmentView()) { SettingsLabel("桌面环境", "macwindow.on.rectangle", .teal) }
+                NavigationLink(destination: DesktopPreferencesView()) { SettingsLabel("显示与手势", "hand.tap.fill", .cyan) }
+                NavigationLink(destination: AudioSettingsView()) { SettingsLabel("音频", "speaker.wave.2.fill", .pink) }
             }
-            Section("Graphics & Performance") {
-                NavigationLink(destination: GraphicsSettingsView()) { SettingsLabel("Graphics", "cpu.fill", .green) }
-                NavigationLink(destination: SystemResourcesView()) { SettingsLabel("CPU & Memory", "speedometer", .indigo) }
+            Section("图形与性能") {
+                NavigationLink(destination: GraphicsSettingsView()) { SettingsLabel("图形", "cpu.fill", .green) }
+                NavigationLink(destination: SystemResourcesView()) { SettingsLabel("CPU 与内存", "speedometer", .indigo) }
                 if LRRuntimeBridge.jitCompiledIn() {
                     NavigationLink(destination: ExecutionEngineView()) {
                         HStack {
@@ -784,36 +784,36 @@ struct ManagerView: View {
                     }
                 }
             }
-            Section("Input & Controls") {
-                NavigationLink(destination: TerminalSettingsView()) { SettingsLabel("Terminal & Keyboard", "keyboard.fill", .gray) }
+            Section("输入与控制") {
+                NavigationLink(destination: TerminalSettingsView()) { SettingsLabel("终端与键盘", "keyboard.fill", .gray) }
             }
-            Section("Linux Environment") {
-                NavigationLink(destination: LinuxUsersView()) { SettingsLabel("Linux Users", "person.2.fill", .blue) }
-                NavigationLink(destination: ApplicationGridView(manager: manager, run: run)) { SettingsLabel("Application Launcher", "square.grid.2x2.fill", .indigo) }
-                NavigationLink(destination: FileSharingView(environment: activeEnvironment, manager: manager, share: $share)) { SettingsLabel("File Sharing", "folder.fill", .cyan) }
-                NavigationLink(destination: DevicesView()) { SettingsLabel("Devices", "cable.connector", .orange) }
-                NavigationLink(destination: NetworkDiagnosticsView()) { SettingsLabel("Network", "network", .blue) }
+            Section("Linux 环境") {
+                NavigationLink(destination: LinuxUsersView()) { SettingsLabel("Linux 用户", "person.2.fill", .blue) }
+                NavigationLink(destination: ApplicationGridView(manager: manager, run: run)) { SettingsLabel("应用启动器", "square.grid.2x2.fill", .indigo) }
+                NavigationLink(destination: FileSharingView(environment: activeEnvironment, manager: manager, share: $share)) { SettingsLabel("文件共享", "folder.fill", .cyan) }
+                NavigationLink(destination: DevicesView()) { SettingsLabel("设备", "cable.connector", .orange) }
+                NavigationLink(destination: NetworkDiagnosticsView()) { SettingsLabel("网络", "network", .blue) }
             }
-            Section("Storage & Maintenance") {
-                NavigationLink(destination: StorageManagementView(environments: manager.environments)) { SettingsLabel("Storage", "internaldrive.fill", .gray) }
-                Button { LRRuntimeBridge.exportDesktopReport { url in if let url { share = ExportItem(url: url) } } } label: { SettingsLabel("Export Desktop Report", "doc.text.magnifyingglass", .brown) }.foregroundColor(.primary)
+            Section("存储与维护") {
+                NavigationLink(destination: StorageManagementView(environments: manager.environments)) { SettingsLabel("存储", "internaldrive.fill", .gray) }
+                Button { LRRuntimeBridge.exportDesktopReport { url in if let url { share = ExportItem(url: url) } } } label: { SettingsLabel("导出桌面报告", "doc.text.magnifyingglass", .brown) }.foregroundColor(.primary)
             }
             Section {
-                Toggle(isOn: $developerMode) { SettingsLabel("Developer Mode", "hammer.fill", .gray) }
+                Toggle(isOn: $developerMode) { SettingsLabel("开发者模式", "hammer.fill", .gray) }
                 if developerMode {
-                    Toggle(isOn: $autoStartRuntime) { SettingsLabel("Start Runtime on Launch", "power", .green) }.onChange(of: autoStartRuntime) { UserDefaults.standard.set($0, forKey: "LinuxRunnerRuntimeAutoStart") }
-                    NavigationLink(destination: ExecutionEngineView()) { SettingsLabel("Execution Engine (JIT)", "bolt.fill", .yellow) }
-                    Toggle(isOn: $memoryPCFusion) { SettingsLabel("Memory Dispatch Fusion", "memorychip.fill", .teal) }
-                    Button { diagnostics = true } label: { SettingsLabel("Runtime Diagnostics", "stethoscope", .pink) }.foregroundColor(.primary)
-                    Button(action: openGUITest) { SettingsLabel("Standalone GUI Test", "rectangle.dashed", .gray) }.foregroundColor(.primary).disabled(!LRRuntimeBridge.isRunning())
+                    Toggle(isOn: $autoStartRuntime) { SettingsLabel("启动时运行环境自动启动", "power", .green) }.onChange(of: autoStartRuntime) { UserDefaults.standard.set($0, forKey: "LinuxRunnerRuntimeAutoStart") }
+                    NavigationLink(destination: ExecutionEngineView()) { SettingsLabel("执行引擎（JIT）", "bolt.fill", .yellow) }
+                    Toggle(isOn: $memoryPCFusion) { SettingsLabel("内存调度融合", "memorychip.fill", .teal) }
+                    Button { diagnostics = true } label: { SettingsLabel("运行环境诊断", "stethoscope", .pink) }.foregroundColor(.primary)
+                    Button(action: openGUITest) { SettingsLabel("独立 GUI 测试", "rectangle.dashed", .gray) }.foregroundColor(.primary).disabled(!LRRuntimeBridge.isRunning())
                 }
-            } header: { Text("Advanced") } footer: {
-                if developerMode { Text("Memory Dispatch Fusion: on by default from build 884. Applies after fully closing and reopening LinuxRunner. Uses the same Asbestos engine with fewer dispatch steps per memory access (Mac: Python and Node startup 4-5% faster, ABI suites and browser tests pass). Turn off to restore the previous memory dispatch path if an app misbehaves.") }
+            } header: { Text("高级") } footer: {
+                if developerMode { Text("内存调度融合：自 build 884 起默认开启。需彻底关闭并重新打开 LinuxRunner 后生效。使用同一 Asbestos 引擎，但减少每次内存访问的调度步骤（Mac 上 Python 与 Node 启动快 4–5%，ABI 套件与浏览器测试通过）。若某应用异常，可关闭以恢复旧的内存调度路径。") }
             }
-            Section("About") {
+            Section("关于") {
                 NavigationLink(destination: UpdatesView()) {
                     HStack {
-                        SettingsLabel("Updates", "arrow.down.circle.fill", .blue)
+                        SettingsLabel("更新", "arrow.down.circle.fill", .blue)
                         Spacer()
                         if updates.updateAvailable {
                             Text(updates.release?.version ?? "New").font(.caption.weight(.semibold)).foregroundColor(.white)
@@ -823,7 +823,7 @@ struct ManagerView: View {
                 }
                 NavigationLink(destination: LinuxRunnerAboutView()) { SettingsLabel("About LinuxRunner", "info.circle.fill", .blue) }
             }
-        }.listStyle(.insetGrouped).navigationTitle("Settings")
+        }.listStyle(.insetGrouped).navigationTitle("设置")
         .onAppear { updates.checkIfDue() }
     }
     private func openTerminal(_ environment: LinuxEnvironment) {
@@ -836,7 +836,7 @@ struct ManagerView: View {
             try application.validate()
             guard LRRuntimeBridge.isRunning() else { manager.error = LRRuntimeBridge.runtimeStatus(); return }
             if application.displayMode == .application {
-                _ = LRRuntimeBridge.desktopTraceBegin("application launcher")
+                _ = LRRuntimeBridge.desktopTraceBegin("应用启动器")
                 let launch: [String: Any] = ["requestID": UUID().uuidString, "executable": application.command, "arguments": application.arguments,
                     "directory": application.workingDirectory, "environment": application.environment ?? [:]]
                 graphical = GraphicalRequest(desktop: true, launch: launch)
@@ -856,33 +856,33 @@ struct ManagerView: View {
                         Text(environment.name).font(.title3.weight(.semibold))
                         Text("\(environment.distribution) \(environment.rootfsVersion) · ARM64").font(.subheadline).foregroundColor(.secondary)
                         HStack(spacing: 6) {
-                            if active { StatusChip(text: "Active", color: .green) }
+                            if active { StatusChip(text: "运行中", color: .green) }
                             else if LRRuntimeBridge.nextRootName() == environment.rootfsName { StatusChip(text: "Next launch", color: .accentColor) }
-                            else { StatusChip(text: "Installed", color: .secondary) }
+                            else { StatusChip(text: "已安装", color: .secondary) }
                             Text(manager.size(environment)).font(.caption).foregroundColor(.secondary)
                         }
                     }
                 }.padding(.vertical, 4)
                 if active {
-                    Button { openTerminal(environment) } label: { Label("Open Terminal", systemImage: "terminal") }
+                    Button { openTerminal(environment) } label: { Label("打开终端", systemImage: "terminal") }
                 } else {
                     Button {
                         LRRuntimeBridge.setNextRootName(environment.rootfsName)
                         manager.error = "\(environment.name) will start next time. Close LinuxRunner from the app switcher and open it again. Files are kept."
-                    } label: { Label("Use on Next Launch", systemImage: "arrow.uturn.right.circle") }
+                    } label: { Label("下次启动时使用", systemImage: "arrow.uturn.right.circle") }
                 }
             }
-            Section("Manage") {
+            Section("管理") {
                 if active {
                     NavigationLink(destination: DesktopEnvironmentView()) {
-                        Label { HStack { Text("Desktop"); Spacer(); Text(desktopName(environment) ?? "LinuxRunner Desktop").foregroundColor(.secondary) } } icon: { Image(systemName: "macwindow") }
+                        Label { HStack { Text("桌面"); Spacer(); Text(desktopName(environment) ?? "LinuxRunner 桌面").foregroundColor(.secondary) } } icon: { Image(systemName: "macwindow") }
                     }
-                    NavigationLink(destination: PackageView(environment: environment, manager: manager, run: run)) { Label("Apps & Packages", systemImage: "shippingbox") }
-                    NavigationLink(destination: LinuxUsersView()) { Label("Linux Users", systemImage: "person.2") }
+                    NavigationLink(destination: PackageView(environment: environment, manager: manager, run: run)) { Label("应用与软件包", systemImage: "shippingbox") }
+                    NavigationLink(destination: LinuxUsersView()) { Label("Linux 用户", systemImage: "person.2") }
                 }
-                NavigationLink(destination: files(environment)) { Label("Files", systemImage: "folder") }
-                NavigationLink(destination: StorageManagementView(environments: manager.environments)) { Label("Storage", systemImage: "internaldrive") }
-                if !active { Text("Desktop, packages and users are available while this distribution is running.").font(.caption).foregroundColor(.secondary) }
+                NavigationLink(destination: files(environment)) { Label("文件", systemImage: "folder") }
+                NavigationLink(destination: StorageManagementView(environments: manager.environments)) { Label("存储", systemImage: "internaldrive") }
+                if !active { Text("此发行版运行时可使用桌面、软件包与用户功能。").font(.caption).foregroundColor(.secondary) }
             }
             Section {
                 Button {
@@ -891,32 +891,32 @@ struct ManagerView: View {
                     LRRuntimeBridge.setNextRootName(environment.rootfsName)
                     setupStep = active ? "account" : "relaunch"
                     setup = true
-                } label: { Label("Continue Setup / Repair", systemImage: "wrench.and.screwdriver") }
-            } footer: { Text("Re-runs account and desktop setup without deleting files. Package checks are in Apps & Packages.") }
-            Section("Advanced") {
-                DisclosureGroup("Installation Details") {
-                    detailRow("Home", environment.homePath)
+                } label: { Label("继续设置 / 修复", systemImage: "wrench.and.screwdriver") }
+            } footer: { Text("重新执行账户与桌面设置，不删除文件。软件包检查位于「应用与软件包」。") }
+            Section("高级") {
+                DisclosureGroup("安装详情") {
+                    detailRow("主页", environment.homePath)
                     if let state = environment.installationState { detailRow("Installation", state) }
-                    if let result = environment.lastBootResult { detailRow("Last boot result", result) }
-                    if let gui = environment.guiAvailability { detailRow("Graphics", gui) }
-                    if let desktop = environment.desktopAvailability { detailRow("Desktop", desktop) }
+                    if let result = environment.lastBootResult { detailRow("上次启动结果", result) }
+                    if let gui = environment.guiAvailability { detailRow("图形", gui) }
+                    if let desktop = environment.desktopAvailability { detailRow("桌面", desktop) }
                     detailRow("Created", environment.createdAt.formatted(date: .abbreviated, time: .shortened))
-                    if let last = environment.lastBootedAt { detailRow("Last started", last.formatted(date: .abbreviated, time: .shortened)) }
+                    if let last = environment.lastBootedAt { detailRow("上次启动", last.formatted(date: .abbreviated, time: .shortened)) }
                 }
                 DisclosureGroup("Launchers") {
                     ForEach(manager.environments.first(where: { $0.id == environment.id })?.applications ?? []) { app in
                         Button { run(app) } label: { VStack(alignment: .leading) { Text(app.name); Text(([app.command] + app.arguments).joined(separator: " ")).font(.caption).foregroundColor(.secondary) } }
                             .disabled(!active).accessibilityIdentifier("run-\(app.name)")
                     }
-                    NavigationLink("Create Launcher", destination: LauncherEditor { manager.add(application: $0, to: environment) })
+                    NavigationLink("创建启动器", destination: LauncherEditor { manager.add(application: $0, to: environment) })
                     if active && !manager.detected.isEmpty { ForEach(manager.detected) { app in Button(app.name) { run(app) } } }
                 }
             }
             Section {
-                Button(role: .destructive) { pendingDistributionDeletion = environment } label: { Label("Delete Distribution…", systemImage: "trash") }
+                Button(role: .destructive) { pendingDistributionDeletion = environment } label: { Label("删除发行版…", systemImage: "trash") }
                     .disabled(manager.busy || LRRuntimeBridge.environmentDeletionUnavailableReason(environment.rootfsName) != nil)
             } footer: {
-                Text(LRRuntimeBridge.environmentDeletionUnavailableReason(environment.rootfsName) ?? "Deletes this distribution's packages and files. Export important files first.")
+                Text(LRRuntimeBridge.environmentDeletionUnavailableReason(environment.rootfsName) ?? "将删除此发行版的软件包与文件，请先导出重要文件")
             }
         }
         .listStyle(.insetGrouped)
@@ -968,7 +968,7 @@ struct NativeController: UIViewControllerRepresentable {
 final class NativeContainer: UIViewController {
     private let child: UIViewController
     init(embedding child: UIViewController) { self.child = child; super.init(nibName: nil, bundle: nil) }
-    required init?(coder: NSCoder) { fatalError("not used") }
+    required init?(coder: NSCoder) { fatalError("未使用") }
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
@@ -1012,7 +1012,7 @@ struct TerminalScreen: View {
         VStack(spacing: 0) {
             HStack {
                 Spacer()
-                Button("Done") { dismiss() }.font(.body.weight(.semibold)).foregroundColor(.accentColor)
+                Button("完成") { dismiss() }.font(.body.weight(.semibold)).foregroundColor(.accentColor)
             }
             .padding(.horizontal, 16).padding(.vertical, 8)
             NativeController(controller: controller)
@@ -1033,10 +1033,10 @@ struct CreateEnvironmentView: View {
     var body: some View {
         NavigationView {
             Form {
-                TextField("Environment name", text: $name)
-                Text("Alpine 3.24.2 ARM64 from the verified bundled image. Debian and Ubuntu support is planned.")
-                Button("Create Environment") { create(name.trimmingCharacters(in: .whitespacesAndNewlines)); dismiss() }
-            }.navigationTitle("New Environment").toolbar { Button("Cancel") { dismiss() } }
+                TextField("环境名称", text: $name)
+                Text("来自已校验捆绑镜像的 Alpine 3.24.2 ARM64。计划支持 Debian 与 Ubuntu。")
+                Button("创建环境") { create(name.trimmingCharacters(in: .whitespacesAndNewlines)); dismiss() }
+            }.navigationTitle("新建环境").toolbar { Button("取消") { dismiss() } }
         }.navigationViewStyle(.stack)
     }
 }
@@ -1054,27 +1054,27 @@ struct LauncherEditor: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         Form {
-            TextField("Name", text: $name)
-            TextField("Absolute executable", text: $command).autocorrectionDisabled().textInputAutocapitalization(.never)
-            TextField("Arguments as a JSON array", text: $arguments).autocorrectionDisabled().textInputAutocapitalization(.never)
-            Text("Example: [\"--version\"]. Each string is one argument; shell expansion is not applied.").font(.caption)
-            TextField("Working directory", text: $directory).autocorrectionDisabled().textInputAutocapitalization(.never)
-            Picker("Open in", selection: $displayMode) {
-                Text("Native Terminal").tag(LinuxDisplayMode.terminal)
-                Text("Linux GUI viewer").tag(LinuxDisplayMode.application)
+            TextField("名称", text: $name)
+            TextField("可执行文件的绝对路径", text: $command).autocorrectionDisabled().textInputAutocapitalization(.never)
+            TextField("参数（JSON 数组）", text: $arguments).autocorrectionDisabled().textInputAutocapitalization(.never)
+            Text("示例：[\"--version\"]。每个字符串为一个参数；不进行 shell 展开。").font(.caption)
+            TextField("工作目录", text: $directory).autocorrectionDisabled().textInputAutocapitalization(.never)
+            Picker("打开方式", selection: $displayMode) {
+                Text("原生终端").tag(LinuxDisplayMode.terminal)
+                Text("Linux GUI 查看器").tag(LinuxDisplayMode.application)
             }
             if displayMode == .application {
                 TextField("Environment as JSON object", text: $environment).autocorrectionDisabled().textInputAutocapitalization(.never)
-                Text("DISPLAY and Xauthority are set for each GUI session. Install GUI Support before launching X11 applications.").font(.caption)
-                Picker("Renderer", selection: $graphicsMode) {
-                    Text("Settings Default").tag("")
-                    Text("Software (Mesa)").tag("software")
-                    Text("GPU-Resident Metal · Experimental").tag("mesa-metal-resident")
-                    Text("Metal Verification · Diagnostics").tag("mesa-metal-verify")
+                Text("每个 GUI 会话都会设置 DISPLAY 与 Xauthority。启动 X11 应用前请先安装 GUI 支持。").font(.caption)
+                Picker("渲染器", selection: $graphicsMode) {
+                    Text("跟随设置默认").tag("")
+                    Text("软件渲染（Mesa）").tag("software")
+                    Text("GPU 常驻 Metal · 实验性").tag("mesa-metal-resident")
+                    Text("Metal 验证 · 诊断").tag("mesa-metal-verify")
                 }
-                Text("Settings Default follows Settings › Graphics. GPU modes are available on Debian, Fedora and Arch Linux ARM; unsupported draws remain software, and a GPU mode that cannot start falls back to software rendering.").font(.caption)
+                Text("「跟随设置默认」采用「设置 › 图形」中的配置。GPU 模式适用于 Debian、Fedora 与 Arch Linux ARM；不支持的绘制仍走软件渲染，无法启动的 GPU 模式会回退到软件渲染。").font(.caption)
             }
-            Button("Save Launcher") {
+            Button("保存启动器") {
                 do {
                     let args = try JSONDecoder().decode([String].self, from: Data(arguments.utf8))
                     var app = LinuxApplication(name: name, command: command, arguments: args, workingDirectory: directory)
@@ -1090,36 +1090,36 @@ struct LauncherEditor: View {
                 } catch { self.error = error.localizedDescription }
             }
             if let error { Text(error).foregroundColor(.red) }
-        }.navigationTitle("Create Launcher")
+        }.navigationTitle("创建启动器")
     }
 }
 
 /// Curated applications with their real Debian package names. Status reflects recorded
 /// test evidence only (docs/reports); nothing here is advertised beyond what was tested.
 struct CatalogApplication: Identifiable {
-    enum Evidence: String { case verified = "Verified on Mac", partial = "Partial", experimental = "Experimental", untested = "Untested"
+    enum Evidence: String { case verified = "Verified on Mac", partial = "Partial", experimental = "实验性", untested = "Untested"
         var color: Color { switch self { case .verified: return .green; case .partial: return .orange; case .experimental: return .blue; case .untested: return .secondary } } }
     let package: String, name: String, executable: String, category: String, summary: String, evidence: Evidence, note: String
     var id: String { package }
     static let debian: [CatalogApplication] = [
-        .init(package: "blender", name: "Blender", executable: "blender", category: "Graphics", summary: "3D creation suite", evidence: .experimental, note: "Launches on iPhone 15 Pro (first start takes minutes). Try Settings › Graphics › GPU-Resident Metal."),
-        .init(package: "firefox-esr", name: "Firefox ESR", executable: "firefox-esr", category: "Internet", summary: "Web browser", evidence: .experimental, note: "Multi-tab browsing passes on Mac; occasional shutdown abort inside Firefox. Software rendering."),
-        .init(package: "geany", name: "Geany", executable: "geany", category: "Development", summary: "Lightweight IDE", evidence: .verified, note: "Opens, edits and saves in the automated Mac suite."),
-        .init(package: "mousepad", name: "Mousepad", executable: "mousepad", category: "Accessories", summary: "Text editor", evidence: .verified, note: ""),
-        .init(package: "featherpad", name: "FeatherPad", executable: "featherpad", category: "Accessories", summary: "Qt text editor", evidence: .verified, note: ""),
-        .init(package: "xfce4-terminal", name: "Xfce Terminal", executable: "xfce4-terminal", category: "System", summary: "Terminal emulator", evidence: .verified, note: ""),
-        .init(package: "thunar", name: "Thunar", executable: "thunar", category: "System", summary: "File manager", evidence: .verified, note: ""),
+        .init(package: "blender", name: "Blender", executable: "blender", category: "图形", summary: "3D 创作套件", evidence: .experimental, note: "可在 iPhone 15 Pro 上运行（首次启动需数分钟）。可尝试「设置 › 图形 › GPU 常驻 Metal」"),
+        .init(package: "firefox-esr", name: "Firefox ESR", executable: "firefox-esr", category: "Internet", summary: "Web 浏览器", evidence: .experimental, note: "Multi-tab browsing passes on Mac; occasional shutdown abort inside Firefox. Software rendering."),
+        .init(package: "geany", name: "Geany", executable: "geany", category: "Development", summary: "Lightweight IDE", evidence: .verified, note: "在自动化 Mac 套件中打开、编辑并保存"),
+        .init(package: "mousepad", name: "Mousepad", executable: "mousepad", category: "Accessories", summary: "文本编辑器", evidence: .verified, note: ""),
+        .init(package: "featherpad", name: "FeatherPad", executable: "featherpad", category: "Accessories", summary: "Qt 文本编辑器", evidence: .verified, note: ""),
+        .init(package: "xfce4-terminal", name: "Xfce 终端", executable: "xfce4-terminal", category: "跟随系统", summary: "终端模拟器", evidence: .verified, note: ""),
+        .init(package: "thunar", name: "Thunar", executable: "thunar", category: "跟随系统", summary: "文件管理器", evidence: .verified, note: ""),
         .init(package: "gnumeric", name: "Gnumeric", executable: "gnumeric", category: "Office", summary: "Spreadsheet", evidence: .verified, note: ""),
-        .init(package: "abiword", name: "AbiWord", executable: "abiword", category: "Office", summary: "Word processor", evidence: .partial, note: "Starts and edits; quitting is not fully verified."),
-        .init(package: "zathura", name: "Zathura", executable: "zathura", category: "Office", summary: "Document viewer", evidence: .verified, note: ""),
+        .init(package: "abiword", name: "AbiWord", executable: "abiword", category: "Office", summary: "文字处理", evidence: .partial, note: "Starts and edits; quitting is not fully verified."),
+        .init(package: "zathura", name: "Zathura", executable: "zathura", category: "Office", summary: "文档查看器", evidence: .verified, note: ""),
         .init(package: "qpdfview", name: "qpdfview", executable: "qpdfview", category: "Office", summary: "PDF viewer", evidence: .verified, note: ""),
         .init(package: "qalculate-qt", name: "Qalculate!", executable: "qalculate-qt", category: "Accessories", summary: "Calculator", evidence: .verified, note: ""),
         .init(package: "galculator", name: "Galculator", executable: "galculator", category: "Accessories", summary: "Calculator", evidence: .partial, note: "Works; closing the window is not fully verified."),
-        .init(package: "ristretto", name: "Ristretto", executable: "ristretto", category: "Graphics", summary: "Image viewer", evidence: .partial, note: "Works; closing the window is not fully verified."),
-        .init(package: "feh", name: "feh", executable: "feh", category: "Graphics", summary: "Image viewer", evidence: .verified, note: ""),
-        .init(package: "libreoffice", name: "LibreOffice", executable: "libreoffice", category: "Office", summary: "Office suite", evidence: .untested, note: "Large install; not covered by automated tests yet."),
-        .init(package: "gimp", name: "GIMP", executable: "gimp", category: "Graphics", summary: "Image editor", evidence: .untested, note: "Not covered by automated tests yet."),
-        .init(package: "inkscape", name: "Inkscape", executable: "inkscape", category: "Graphics", summary: "Vector graphics editor", evidence: .untested, note: "Not covered by automated tests yet."),
+        .init(package: "ristretto", name: "Ristretto", executable: "ristretto", category: "图形", summary: "图片查看器", evidence: .partial, note: "Works; closing the window is not fully verified."),
+        .init(package: "feh", name: "feh", executable: "feh", category: "图形", summary: "图片查看器", evidence: .verified, note: ""),
+        .init(package: "libreoffice", name: "LibreOffice", executable: "libreoffice", category: "Office", summary: "办公套件", evidence: .untested, note: "Large install; not covered by automated tests yet."),
+        .init(package: "gimp", name: "GIMP", executable: "gimp", category: "图形", summary: "图像编辑器", evidence: .untested, note: "尚未纳入自动化测试"),
+        .init(package: "inkscape", name: "Inkscape", executable: "inkscape", category: "图形", summary: "矢量图形编辑器", evidence: .untested, note: "尚未纳入自动化测试"),
     ]
 }
 private struct CatalogRow: View {
@@ -1136,8 +1136,8 @@ private struct CatalogRow: View {
                 if !item.note.isEmpty { Text(item.note).font(.caption2).foregroundColor(.secondary) }
             }
             Spacer()
-            if let app = installed { Button("Open") { launch(app) }.buttonStyle(.borderedProminent) }
-            else { Button("Install", action: install).buttonStyle(.bordered).disabled(!enabled) }
+            if let app = installed { Button("打开") { launch(app) }.buttonStyle(.borderedProminent) }
+            else { Button("安装", action: install).buttonStyle(.bordered).disabled(!enabled) }
         }.padding(.vertical, 4).accessibilityElement(children: .combine)
     }
 }
@@ -1152,7 +1152,7 @@ struct PackageView: View {
     @State private var resultsVisible = false
     @State private var details = ""
     @State private var log = ""
-    @State private var status = "No package operation requested"
+    @State private var status = "未请求任何软件包操作"
     @State private var pendingOperation: String?
     @State private var showConfirmation = false
     @State private var error: String?
@@ -1163,9 +1163,9 @@ struct PackageView: View {
     private var support: URL { LRRuntimeBridge.exchangeURL(environment.rootfsName).appendingPathComponent(".linuxrunner/gui") }
     var body: some View {
         Form {
-            Section("Distribution") {
+            Section("发行版") {
                 Text(environment.distribution + " · " + environment.architecture)
-                Text(enabled ? "Operations use this running environment's real package manager." : "Select this environment for the next launch, then reopen LinuxRunner.").font(.caption)
+                Text(enabled ? "操作使用当前运行环境的真实包管理器执行" : "选择此环境作为下次启动目标，然后重新打开 LinuxRunner").font(.caption)
                 Text(status).font(.caption).textSelection(.enabled)
                 if environment.distributionID == "steamos" { Text("Experimental SteamOS image: installed-package inspection is available. Repository updates and package changes are not enabled.").font(.caption) }
             }
@@ -1175,24 +1175,24 @@ struct PackageView: View {
                         CatalogRow(item: item, installed: apps.first { ($0.command as NSString).lastPathComponent == item.executable }, enabled: enabled,
                                    install: { query = item.package; confirm("install") }, launch: run)
                     }
-                } header: { Text("App Catalog") } footer: {
-                    Text("Verified: passed LinuxRunner's automated Mac tests. Partial: works with known gaps. Experimental: works in testing with open issues. Untested: no test evidence yet. Installation uses Debian's package manager in a Linux terminal.")
+                } header: { Text("应用目录") } footer: {
+                    Text("已验证：通过 LinuxRunner 的 Mac 自动化测试。部分可用：可运行但有已知缺陷。实验性：测试中可运行但仍有未解决问题。未测试：暂无测试证据。安装使用 Linux 终端中的 Debian 包管理器。")
                 }
             }
-            Section("Packages") {
-                Button("Installed Packages") { execute("installed") }
-                Button("Refresh Repository Indexes") { execute("update") }
-                Button("Available Updates") { execute("updates") }
-                TextField("Package name or search term", text: $query).autocorrectionDisabled().textInputAutocapitalization(.never)
-                Button("Search") { execute("search") }.disabled(environment.distributionID == "steamos" || !PackageOperation.validName(query))
-                Button("Package Details") { execute("details") }.disabled(!PackageOperation.validName(query))
-                Button("Install Package") { confirm("install") }.disabled(environment.distributionID == "steamos" || !PackageOperation.validName(query))
-                Button("Review Package Upgrade") { confirm("upgrade") }.disabled(environment.distributionID == "steamos" || !PackageOperation.validName(query))
-                Button("Review Removal", role: .destructive) { confirm("remove") }.disabled(environment.distributionID == "steamos" || !PackageOperation.validName(query))
-                Text("Output, dependency plans and progress open in a Linux terminal. Removal asks for confirmation there. Close the terminal when finished, then refresh the installed list. Cancellation during configuration may require Repair Center.").font(.caption)
+            Section("软件包") {
+                Button("已安装软件包") { execute("installed") }
+                Button("刷新软件源索引") { execute("update") }
+                Button("可用更新") { execute("updates") }
+                TextField("软件包名称或搜索词", text: $query).autocorrectionDisabled().textInputAutocapitalization(.never)
+                Button("搜索") { execute("search") }.disabled(environment.distributionID == "steamos" || !PackageOperation.validName(query))
+                Button("软件包详情") { execute("details") }.disabled(!PackageOperation.validName(query))
+                Button("安装软件包") { confirm("install") }.disabled(environment.distributionID == "steamos" || !PackageOperation.validName(query))
+                Button("查看软件包升级") { confirm("upgrade") }.disabled(environment.distributionID == "steamos" || !PackageOperation.validName(query))
+                Button("查看移除", role: .destructive) { confirm("remove") }.disabled(environment.distributionID == "steamos" || !PackageOperation.validName(query))
+                Text("输出、依赖方案与进度会在 Linux 终端中显示。移除操作需在该终端中确认。完成后关闭终端，再刷新已安装列表。配置过程中取消可能需要使用修复中心。").font(.caption)
             }.disabled(!enabled)
             if !packages.isEmpty {
-                Section("Package Results") {
+                Section("软件包结果") {
                     ForEach(packages) { package in
                         Button { query = package.name; execute("details") } label: {
                             VStack(alignment: .leading) {
@@ -1204,38 +1204,38 @@ struct PackageView: View {
                     }
                 }
             }
-            if !details.isEmpty { Section("Package Details") { Text(details).font(.caption).textSelection(.enabled) } }
-            Section("Installed Graphical Applications") {
-                Button("Refresh Applications") { loadApplications() }
-                if manager.discovering { ProgressView("Refreshing applications…") }
-                ForEach(apps) { app in Button("Launch " + app.name) { run(app) } }
-                Text("Detected from this environment's desktop entries; discovery does not guarantee runtime compatibility. Use Create Launcher for programs without desktop entries.").font(.caption)
+            if !details.isEmpty { Section("软件包详情") { Text(details).font(.caption).textSelection(.enabled) } }
+            Section("已安装的图形应用") {
+                Button("刷新应用") { loadApplications() }
+                if manager.discovering { ProgressView("正在刷新应用…") }
+                ForEach(apps) { app in Button("启动 " + app.name) { run(app) } }
+                Text("从本环境的桌面条目检测；能检测到不代表一定兼容运行。没有桌面条目的程序请使用「创建启动器」。").font(.caption)
             }.disabled(!enabled)
-            Section("Repair Center") {
-                Button("Diagnose Package State") { execute("diagnose") }
-                Button("Check Dependencies") { execute("dependencies") }
+            Section("修复中心") {
+                Button("诊断软件包状态") { execute("diagnose") }
+                Button("检查依赖") { execute("dependencies") }
                 if environment.distributionID == "debian" { Button("Configure Interrupted Debian Packages") { confirm("configure") } }
-                Button("Check / Repair Package State") { confirm("repair") }.disabled(environment.distributionID == "steamos")
+                Button("检查 / 修复软件包状态") { confirm("repair") }.disabled(environment.distributionID == "steamos")
                 Button("Reset GUI Sessions") { LRRuntimeBridge.resetGraphicalSessions(); manager.refresh() }
-                Text("Repair runs native maintainer scripts and keeps a package-database metadata checkpoint inside Linux. It is not a full snapshot or automatic rollback. APT dependency repair asks for confirmation before changing packages. Safe diagnostic mode: use Diagnose and Check Dependencies before repair.").font(.caption)
+                Text("修复会运行原生维护脚本，并在 Linux 内保留一份包数据库元数据检查点。它不是完整快照，也不支持自动回滚。APT 依赖修复在更改软件包前会请求确认。安全诊断模式：修复前请先使用「诊断」与「检查依赖」。").font(.caption)
             }.disabled(!enabled)
-            Section("Diagnostics") {
+            Section("诊断") {
                 if !log.isEmpty { Text(log).font(.system(.caption, design: .monospaced)).textSelection(.enabled) }
-                Button("Export Diagnostic Report") {
+                Button("导出诊断报告") {
                     do { share = ExportItem(url: try LRRuntimeBridge.exportFullDiagnosticBundle()) } catch { self.error = error.localizedDescription }
                 }
             }
             if let error { Text(error).foregroundColor(.red) }
-        }.navigationTitle("Linux App Manager")
+        }.navigationTitle("Linux 应用管理器")
         .onAppear { resultsVisible = true; readResults(); loadApplications() }.onReceive(timer) { _ in readResults() }
         .onDisappear { resultsVisible = false; resultReadID = nil }
         .onChange(of: environment.rootfsName) { _ in
             resultReadID = nil; packages = []; details = ""; log = ""; previousResult = ""
-            status = "No package operation requested"; readResults(); loadApplications()
+            status = "未请求任何软件包操作"; readResults(); loadApplications()
         }
-        .confirmationDialog("Confirm Package Operation", isPresented: $showConfirmation, titleVisibility: .visible) {
-            Button("Continue in Linux Terminal") { if let operation = pendingOperation { execute(operation) } }
-            Button("Cancel", role: .cancel) {}
+        .confirmationDialog("确认软件包操作", isPresented: $showConfirmation, titleVisibility: .visible) {
+            Button("在 Linux 终端中继续") { if let operation = pendingOperation { execute(operation) } }
+            Button("取消", role: .cancel) {}
         } message: {
             Text(pendingOperation == "install" ? "Install \(query) and its dependencies into \(environment.name)? Arch also synchronizes and upgrades the system to keep rolling dependencies consistent, with a separate pacman confirmation in the terminal." : pendingOperation == "upgrade" ? "Review an upgrade of \(query) and its dependencies. Arch requires a consistent system upgrade and shows that transaction in pacman before confirmation; Debian, Fedora and Alpine upgrade the named package." : pendingOperation == "remove" ? "Review removal of \(query) in \(environment.name). The terminal will list affected packages and ask before removing them. No purge or autoremove is requested." : environment.distributionID == "fedora" ? "Recheck the Fedora RPM database and dependencies. This check reports remaining inconsistencies; it does not automatically reconstruct the database or replace packages." : "Run package configuration/repair in \(environment.name). Maintainer scripts may update system configuration. A metadata checkpoint is saved first; this does not restore arbitrary filesystem changes.")
         }
@@ -1311,9 +1311,9 @@ private struct FileSharingView: View {
 
     /// One line from a check: whether Linux and iOS read, wrote and saw the same files.
     private func verdict(_ summary: String) -> (ok: Bool, text: String) {
-        if summary.contains("not running") { return (false, "Start Linux to check") }
-        let failed = summary.contains("=failed") || summary.contains("=NO") || summary.contains("did not finish") || summary.contains("exists=0")
-        return failed ? (false, "Problem found, see details") : (true, "Read, write and rename work both ways")
+        if summary.contains("未运行") { return (false, "启动 Linux 以检查") }
+        let failed = summary.contains("=failed") || summary.contains("=NO") || summary.contains("未完成") || summary.contains("exists=0")
+        return failed ? (false, "发现问题，详见信息") : (true, "读写与重命名双向同步")
     }
     private func checkButton(_ key: String, run: @escaping (@escaping (String) -> Void) -> Void) -> some View {
         Button {
@@ -1328,7 +1328,7 @@ private struct FileSharingView: View {
         if let summary = checks[key] {
             let v = verdict(summary)
             Label(v.text, systemImage: v.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill").font(.footnote.weight(.medium)).foregroundColor(v.ok ? .green : .orange)
-            if !v.ok { LRMoreInfo(title: "Details") { Text(summary).font(.caption.monospaced()).textSelection(.enabled) } }
+            if !v.ok { LRMoreInfo(title: "详情") { Text(summary).font(.caption.monospaced()).textSelection(.enabled) } }
         }
     }
 
@@ -1338,34 +1338,34 @@ private struct FileSharingView: View {
                 if let environment {
                     // The app's own shared folder, visible in the Files app and in Linux.
                     let iosURL = LRRuntimeBridge.sharedExchangeURL(environment.rootfsName)
-                    LRCard(title: "LinuxRunner Shared", symbol: "folder.fill", colors: [.cyan, .blue], value: LRRuntimeBridge.isRunning() ? "Mounted" : "When Linux runs") {
+                    LRCard(title: "LinuxRunner 共享", symbol: "folder.fill", colors: [.cyan, .blue], value: LRRuntimeBridge.isRunning() ? "Mounted" : "Linux 运行时") {
                         VStack(alignment: .leading, spacing: 8) {
                             Label { Text("/mnt/LinuxRunnerShared  ·  ~/Shared").font(.caption.monospaced()).textSelection(.enabled) } icon: { Image(systemName: "terminal") }
-                            Label { Text("Files › On My iPhone › LinuxRunner › Shared › \(environment.rootfsName)").font(.caption).textSelection(.enabled) } icon: { Image(systemName: "folder") }
+                            Label { Text("文件 › 我的 iPhone › LinuxRunner › 共享 › \(environment.rootfsName)").font(.caption).textSelection(.enabled) } icon: { Image(systemName: "folder") }
                         }.foregroundStyle(.secondary)
                         HStack(spacing: 10) {
                             Button {
                                 try? FileManager.default.createDirectory(at: iosURL, withIntermediateDirectories: true)
                                 if let url = URL(string: "shareddocuments://" + iosURL.path) { openURL(url) }
-                            } label: { Label("Files", systemImage: "arrow.up.forward.app").lineLimit(1) }
-                            .accessibilityLabel("Open in Files")
+                            } label: { Label("文件", systemImage: "arrow.up.forward.app").lineLimit(1) }
+                            .accessibilityLabel("在「文件」中打开")
                             .buttonStyle(.borderedProminent)
-                            NavigationLink(destination: ExchangeFilesView(environment: environment, manager: manager, share: $share)) { Label("Browse", systemImage: "list.bullet") }
+                            NavigationLink(destination: ExchangeFilesView(environment: environment, manager: manager, share: $share)) { Label("浏览", systemImage: "list.bullet") }
                                 .buttonStyle(.bordered)
                             checkButton(Self.appFolderKey) { done in LRRuntimeBridge.checkAppSharedFolder(done) }.buttonStyle(.bordered)
                         }.font(.subheadline.weight(.semibold)).controlSize(.small)
                         result(Self.appFolderKey)
                     }
                 } else {
-                    LRCard(title: "LinuxRunner Shared", symbol: "folder.fill", colors: [.cyan, .blue]) {
-                        Text("Install or select a Linux environment first.").font(.subheadline).foregroundStyle(.secondary)
+                    LRCard(title: "LinuxRunner 共享", symbol: "folder.fill", colors: [.cyan, .blue]) {
+                        Text("请先安装或选择一个 Linux 环境。").font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
 
                 // Folders from the Files app: iCloud Drive, On My iPhone, USB drives, servers.
-                LRCard(title: "Folders from Files", symbol: "externaldrive.fill.badge.plus", colors: [.orange, .pink], value: folders.isEmpty ? nil : "\(folders.count)") {
+                LRCard(title: "来自「文件」的文件夹", symbol: "externaldrive.fill.badge.plus", colors: [.orange, .pink], value: folders.isEmpty ? nil : "\(folders.count)") {
                     if folders.isEmpty {
-                        Text("Link any folder from the Files app (iCloud Drive, a USB drive, a server). Linux sees it at /mnt/<name>.").font(.subheadline).foregroundStyle(.secondary)
+                        Text("链接「文件」应用中的任意文件夹（iCloud 云盘、U 盘、服务器）。Linux 中可通过 /mnt/<名称> 访问。").font(.subheadline).foregroundStyle(.secondary)
                     }
                     ForEach(folders, id: \.self) { folder in
                         let name = folder["name"] ?? "", available = folder["available"] == "yes"
@@ -1379,32 +1379,32 @@ private struct FileSharingView: View {
                                 Spacer()
                                 LRStatusPill(text: available ? "Linked" : "Unavailable", color: available ? .green : .orange)
                             }
-                            if !available { Text("Moved, disconnected or access revoked. Reconnect it, or remove and add it again.").font(.caption).foregroundStyle(.orange) }
+                            if !available { Text("文件夹已移动、断开或访问被撤销。请重新连接，或移除后重新添加。").font(.caption).foregroundStyle(.orange) }
                             HStack(spacing: 10) {
                                 checkButton(name) { done in LRRuntimeBridge.checkSharedFolder(name, completion: done) }
-                                Button(role: .destructive) { pendingRemoval = folder } label: { Label("Remove", systemImage: "minus.circle") }
+                                Button(role: .destructive) { pendingRemoval = folder } label: { Label("移除", systemImage: "minus.circle") }
                             }.buttonStyle(.bordered).controlSize(.small).font(.caption.weight(.semibold))
                             result(name)
                         }
                         .padding(12)
                         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(.tertiarySystemGroupedBackground)))
                     }
-                    Button { picking = true } label: { Label("Add Folder…", systemImage: "folder.badge.plus").frame(maxWidth: .infinity) }
+                    Button { picking = true } label: { Label("添加文件夹…", systemImage: "folder.badge.plus").frame(maxWidth: .infinity) }
                         .buttonStyle(.borderedProminent).disabled(!LRRuntimeBridge.isRunning())
-                    if !LRRuntimeBridge.isRunning() { Text("Start Linux to add folders.").font(.caption).foregroundStyle(.secondary) }
+                    if !LRRuntimeBridge.isRunning() { Text("请先启动 Linux 再添加文件夹。").font(.caption).foregroundStyle(.secondary) }
                     if let message { Text(message).font(.footnote).foregroundStyle(.secondary) }
-                    LRMoreInfo { Text("Linux programs read and write the folder where Files allows it; new files belong to the default Linux user. iCloud files download when opened. Removing a link never deletes the files.") }
+                    LRMoreInfo { Text("Linux 程序可在 iOS「文件」允许的范围内读写该文件夹；新建文件归属默认 Linux 用户。iCloud 文件会在打开时下载。移除链接不会删除文件。") }
                 }
 
                 if let environment {
-                    LRCard(title: "Import & Export", symbol: "arrow.up.arrow.down", colors: [.green, .mint]) {
+                    LRCard(title: "导入与导出", symbol: "arrow.up.arrow.down", colors: [.green, .mint]) {
                         VStack(spacing: 6) {
                             NavigationLink(destination: ExchangeFilesView(environment: environment, manager: manager, share: $share)) {
-                                LRNavRow(title: "Import Files", subtitle: "Copy files from iOS into Linux", symbol: "square.and.arrow.down", colors: [.blue, .cyan])
+                                LRNavRow(title: "导入文件", subtitle: "将 iOS 中的文件复制到 Linux", symbol: "square.and.arrow.down", colors: [.blue, .cyan])
                             }
                             Divider()
                             NavigationLink(destination: ExchangeFilesView(environment: environment, manager: manager, share: $share)) {
-                                LRNavRow(title: "Export Files", subtitle: "Save Linux files or folders (ZIP) to Files", symbol: "square.and.arrow.up", colors: [.purple, .indigo])
+                                LRNavRow(title: "导出文件", subtitle: "将 Linux 文件或文件夹（ZIP）保存到「文件」", symbol: "square.and.arrow.up", colors: [.purple, .indigo])
                             }
                         }.buttonStyle(.plain)
                     }
@@ -1413,7 +1413,7 @@ private struct FileSharingView: View {
             .padding(.horizontal, 20).padding(.vertical, 12).padding(.bottom, 96)
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
-        .navigationTitle("File Sharing").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("文件共享").navigationBarTitleDisplayMode(.inline)
         .onAppear { folders = LRRuntimeBridge.sharedFolders() }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder], allowsMultipleSelection: false) { result in
             switch result {
@@ -1424,9 +1424,9 @@ private struct FileSharingView: View {
             case .failure(let error): message = error.localizedDescription
             }
         }
-        .alert("Remove Linked Folder?", isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } })) {
-            Button("Cancel", role: .cancel) { pendingRemoval = nil }
-            Button("Remove", role: .destructive) { if let name = pendingRemoval?["name"] { LRRuntimeBridge.removeSharedFolder(name) }; pendingRemoval = nil; folders = LRRuntimeBridge.sharedFolders() }
+        .alert("移除已链接文件夹？", isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } })) {
+            Button("取消", role: .cancel) { pendingRemoval = nil }
+            Button("移除", role: .destructive) { if let name = pendingRemoval?["name"] { LRRuntimeBridge.removeSharedFolder(name) }; pendingRemoval = nil; folders = LRRuntimeBridge.sharedFolders() }
         } message: { Text("Linux programs lose access to \(pendingRemoval?["mountPoint"] ?? "this folder"). The files themselves are not deleted.") }
     }
 }
@@ -1513,51 +1513,51 @@ struct ExchangeFilesView: View {
     }
     var body: some View {
         List {
-            Section("Destination in Linux") {
+            Section("Linux 中的目标位置") {
                 Text(guestPath).font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)
-                Text("The selected Linux user also gets ~/Shared when that name is free. In iOS Files: On My iPhone/iPad → LinuxRunner → Shared → \(environment.rootfsName). Each environment has its own folder.").font(.caption).foregroundColor(.secondary)
-                Button("Import File Here") { importer = true }.disabled(manager.busy)
-                Button("New Folder") { folderName = ""; creatingFolder = true }.disabled(manager.busy)
+                Text("若名称未被占用，所选 Linux 用户还会获得 ~/Shared。在 iOS「文件」中：我的 iPhone/iPad → LinuxRunner → 共享 → \(environment.rootfsName)。每个环境各有独立文件夹。").font(.caption).foregroundColor(.secondary)
+                Button("导入文件到此处") { importer = true }.disabled(manager.busy)
+                Button("新建文件夹") { folderName = ""; creatingFolder = true }.disabled(manager.busy)
                 if let operation {
                     let bytes = progress["bytes"]?.int64Value ?? 0, total = progress["total"]?.int64Value ?? 0
                     if total > 0 { ProgressView(value: Double(bytes), total: Double(total)) }
-                    Text("Transferred \(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))").font(.caption)
-                    Button("Cancel Transfer", role: .cancel) { operation.cancel() }
+                    Text("已传输 \(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))").font(.caption)
+                    Button("取消传输", role: .cancel) { operation.cancel() }
                 }
                 if let failure { Text(failure).font(.footnote).foregroundColor(.orange).textSelection(.enabled) }
             }
-            Section("Files") {
+            Section("文件") {
                 ForEach(entries) { entry in
                     if entry.directory {
                         NavigationLink(destination: ExchangeFilesView(environment: environment, manager: manager, share: $share, relative: relative.isEmpty ? entry.name : relative + "/" + entry.name)) {
                             Label(entry.name, systemImage: "folder")
-                        }.contextMenu { Button("Export Folder as ZIP") { export(entry) } }
+                        }.contextMenu { Button("将文件夹导出为 ZIP") { export(entry) } }
                     } else {
                         Button { selected = entry } label: {
                             HStack { Label(entry.name, systemImage: "doc"); Spacer(); Text(ByteCountFormatter.string(fromByteCount: entry.bytes, countStyle: .file)).font(.caption).foregroundColor(.secondary) }
                         }.disabled(manager.busy)
                     }
                 }
-                if entries.isEmpty { Text("No visible files in this folder.").foregroundColor(.secondary) }
+                if entries.isEmpty { Text("此文件夹中没有可见文件。").foregroundColor(.secondary) }
             }
-            if !relative.isEmpty { Section { Button("Export This Folder as ZIP") { let leaf = (relative as NSString).lastPathComponent; exportParent(leaf) }.disabled(manager.busy) } }
+            if !relative.isEmpty { Section { Button("将此文件夹导出为 ZIP") { let leaf = (relative as NSString).lastPathComponent; exportParent(leaf) }.disabled(manager.busy) } }
             if relative.isEmpty {
-                Section("Existing Files") { NavigationLink("Previous Downloads Exchange", destination: LegacyExchangeFilesView(environment: environment, manager: manager, share: $share)) }
+                Section("已有文件") { NavigationLink("旧版下载交换区", destination: LegacyExchangeFilesView(environment: environment, manager: manager, share: $share)) }
             }
-            Section { Text("Transfers stream data up to 512 MiB. Existing names are preserved. Exporting a directory creates a ZIP; links and special files are refused. Save changes before exporting a file that another app is editing.").font(.caption).foregroundColor(.secondary) }
-        }.navigationTitle(relative.isEmpty ? "Shared Files" : (relative as NSString).lastPathComponent)
-            .onAppear(perform: refresh).toolbar { Button("Refresh", action: refresh) }
+            Section { Text("传输支持最大 512 MiB 的流式数据，保留已有文件名。导出目录会生成 ZIP；链接与特殊文件会被拒绝。若某文件正被其他应用编辑，请先保存更改再导出。").font(.caption).foregroundColor(.secondary) }
+        }.navigationTitle(relative.isEmpty ? "共享文件" : (relative as NSString).lastPathComponent)
+            .onAppear(perform: refresh).toolbar { Button("刷新", action: refresh) }
             .onReceive(tick) { _ in if let operation { progress = operation.snapshot() as? [String: NSNumber] ?? [:] } }
             .fileImporter(isPresented: $importer, allowedContentTypes: [.data], onCompletion: imported)
             .sheet(item: $save, onDismiss: { if let snapshot { LRRuntimeBridge.deleteExport(snapshot) }; snapshot = nil }) { item in SaveToFilesPicker(url: item.url) { save = nil } }
-            .confirmationDialog("Export File", isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
-                if let selected { Button("Save to Files…") { export(selected); self.selected = nil } }
-                Button("Cancel", role: .cancel) { selected = nil }
+            .confirmationDialog("导出文件", isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
+                if let selected { Button("保存到「文件」…") { export(selected); self.selected = nil } }
+                Button("取消", role: .cancel) { selected = nil }
             }
-            .alert("New Folder", isPresented: $creatingFolder) {
-                TextField("Folder name", text: $folderName).autocorrectionDisabled().textInputAutocapitalization(.never)
-                Button("Cancel", role: .cancel) { }
-                Button("Create") { do { try LRRuntimeBridge.createSharedDirectory(folderName, relative: relative, root: environment.rootfsName); refresh() } catch { failure = error.localizedDescription } }
+            .alert("新建文件夹", isPresented: $creatingFolder) {
+                TextField("文件夹名称", text: $folderName).autocorrectionDisabled().textInputAutocapitalization(.never)
+                Button("取消", role: .cancel) { }
+                Button("创建") { do { try LRRuntimeBridge.createSharedDirectory(folderName, relative: relative, root: environment.rootfsName); refresh() } catch { failure = error.localizedDescription } }
             }
     }
     private func exportParent(_ leaf: String) {
@@ -1582,11 +1582,11 @@ private struct LegacyExchangeFilesView: View {
     var body: some View {
         List {
             Section {
-                Text("Shared folder: /home/mobile/Downloads").font(.subheadline).textSelection(.enabled)
-                Text("Copy files here in Linux to export them. Import supports regular files up to 512 MiB and preserves existing names.").font(.caption)
-                Button("Import File") { importer = true }.disabled(manager.busy)
+                Text("共享文件夹：/home/mobile/Downloads").font(.subheadline).textSelection(.enabled)
+                Text("在 Linux 中将文件复制到此处即可导出。导入支持最大 512 MiB 的普通文件，保留已有文件名。").font(.caption)
+                Button("导入文件") { importer = true }.disabled(manager.busy)
             }
-            Section("Files — tap to export") {
+            Section("文件 — 轻触以导出") {
                 ForEach(leaves, id: \.self) { leaf in
                     Button(leaf) {
                         manager.busy = true
@@ -1599,11 +1599,11 @@ private struct LegacyExchangeFilesView: View {
                         }
                     }.disabled(manager.busy)
                 }
-                if leaves.isEmpty { Text("No files in the shared folder.").foregroundColor(.secondary) }
+                if leaves.isEmpty { Text("共享文件夹中没有文件。").foregroundColor(.secondary) }
             }
-        }.navigationTitle("Files")
+        }.navigationTitle("文件")
          .onAppear(perform: refresh)
-         .toolbar { Button("Refresh", action: refresh) }
+         .toolbar { Button("刷新", action: refresh) }
          .fileImporter(isPresented: $importer, allowedContentTypes: [.data]) { result in
              do {
                  let source = try result.get()
@@ -1631,19 +1631,19 @@ struct DiagnosticsView: View {
     var body: some View {
         NavigationView {
             List {
-                Section("Runtime") {
+                Section("运行时") {
                     Text("App: \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"))")
                     Text("Source: \(Bundle.main.infoDictionary?["LinuxRunnerSourceCommit"] as? String ?? "unknown") · iSH-derived runtime")
-                    Text("Guest: ARM64 · " + ((LRRuntimeBridge.jitStatusReport() as? [String: Any])?["state"] as? String ?? "Interpreter Active"))
-                    Text("Host: \(UIDevice.current.systemName) \(UIDevice.current.systemVersion) · ARM64")
+                    Text("Guest：ARM64 · " + ((LRRuntimeBridge.jitStatusReport() as? [String: Any])?["state"] as? String ?? "解释器运行中"))
+                    Text("Host：\(UIDevice.current.systemName) \(UIDevice.current.systemVersion) · ARM64")
                     Text(LRRuntimeBridge.runtimeStatus())
                     ForEach(manager.environments.filter(manager.active)) { env in
                         Text("\(env.distribution) \(env.rootfsVersion) · \(manager.size(env))")
                     }
                 }
-                Section("Diagnostics") {
-                    Text("Categories: EXEC, SYSCALL, FS, MEMORY, SIGNAL, NETWORK, LOADER, UI. This export includes app events and instruction-fault metadata. Detailed syscall tracing is a developer build option.").font(.caption)
-                    Button("Export Diagnostics") {
+                Section("诊断") {
+                    Text("类别：EXEC、SYSCALL、FS、MEMORY、SIGNAL、NETWORK、LOADER、UI。此导出包含应用事件与指令错误元数据。详细系统调用跟踪属于开发者构建选项。").font(.caption)
+                    Button("导出诊断") {
                         do {
                             let url = try LRRuntimeBridge.exportLogs()
                             dismiss()
@@ -1652,7 +1652,7 @@ struct DiagnosticsView: View {
                     }
                     ForEach(Array(manager.logs.enumerated()), id: \.offset) { _, line in Text(line).font(.system(.caption, design: .monospaced)).textSelection(.enabled) }
                 }
-            }.navigationTitle("Diagnostics").toolbar { Button("Done") { dismiss() } }
+            }.navigationTitle("诊断").toolbar { Button("完成") { dismiss() } }
         }.navigationViewStyle(.stack)
     }
 }
@@ -1662,8 +1662,8 @@ struct DeveloperDiagnosticsView: View {
     @State private var entries: [[String: Any]] = []
     @State private var health: [String: Any] = [:]
     @State private var search = ""
-    @State private var category = "All"
-    @State private var severity = "All"
+    @State private var category = "全部"
+    @State private var severity = "全部"
     @State private var pid = ""
     @State private var syscall = ""
     @State private var level = UserDefaults.standard.object(forKey: "DiagnosticLevel") == nil ? 2 : UserDefaults.standard.integer(forKey: "DiagnosticLevel")
@@ -1680,19 +1680,19 @@ struct DeveloperDiagnosticsView: View {
     var body: some View {
         NavigationView {
             List {
-                Section("Runtime health") { ForEach(health.keys.sorted(), id: \.self) { key in HStack { Text(key); Spacer(); Text(String(describing: health[key] ?? "unavailable")).foregroundColor(.secondary).textSelection(.enabled) } } }
-                Section("Logging") {
-                    Picker("Level", selection: $level) { ForEach(DiagnosticLevel.allCases, id: \.rawValue) { Text($0.label).tag($0.rawValue) } }
-                    Text("TRACE records successful calls and has substantial overhead. Logs rotate at 1 MiB.").font(.caption)
-                    Stepper("Previous log files: \(retention)", value: $retention, in: 1...16).onChange(of: retention) { value in DiagnosticCenter.setRetention(value) }
-                    TextField("Guest PID/TID (optional)", text: $pid).keyboardType(.numberPad)
-                    TextField("Syscall number (optional)", text: $syscall).keyboardType(.numberPad)
-                    Button("Apply tracing filters") { LRRuntimeBridge.configureDiagnostics(Int32(level), process: Int32(pid) ?? -1, syscall: Int32(syscall) ?? -1, errorsOnly: level < 4) }
+                Section("运行状态") { ForEach(health.keys.sorted(), id: \.self) { key in HStack { Text(key); Spacer(); Text(String(describing: health[key] ?? "unavailable")).foregroundColor(.secondary).textSelection(.enabled) } } }
+                Section("日志") {
+                    Picker("级别", selection: $level) { ForEach(DiagnosticLevel.allCases, id: \.rawValue) { Text($0.label).tag($0.rawValue) } }
+                    Text("TRACE 会记录所有成功调用，开销较大。日志按 1 MiB 轮转。").font(.caption)
+                    Stepper("历史日志文件：\(retention)", value: $retention, in: 1...16).onChange(of: retention) { value in DiagnosticCenter.setRetention(value) }
+                    TextField("Guest PID/TID（可选）", text: $pid).keyboardType(.numberPad)
+                    TextField("系统调用号（可选）", text: $syscall).keyboardType(.numberPad)
+                    Button("应用跟踪过滤条件") { LRRuntimeBridge.configureDiagnostics(Int32(level), process: Int32(pid) ?? -1, syscall: Int32(syscall) ?? -1, errorsOnly: level < 4) }
                 }
-                Section("Live logs") {
-                    Picker("Category", selection: $category) { Text("All").tag("All"); ForEach(Array(Set(entries.compactMap { $0["category"] as? String })).sorted(), id: \.self) { Text($0).tag($0) } }
-                    Picker("Severity", selection: $severity) { Text("All").tag("All"); ForEach(DiagnosticLevel.allCases, id: \.rawValue) { Text($0.label).tag($0.label) } }
-                    TextField("Search messages", text: $search)
+                Section("实时日志") {
+                    Picker("类别", selection: $category) { Text("全部").tag("全部"); ForEach(Array(Set(entries.compactMap { $0["category"] as? String })).sorted(), id: \.self) { Text($0).tag($0) } }
+                    Picker("严重级别", selection: $severity) { Text("全部").tag("全部"); ForEach(DiagnosticLevel.allCases, id: \.rawValue) { Text($0.label).tag($0.label) } }
+                    TextField("搜索消息", text: $search)
                     ForEach(Array(filtered.enumerated()), id: \.offset) { _, entry in
                         VStack(alignment: .leading) {
                             Text("\(entry["level"] ?? "") · \(entry["category"] ?? "") · PID \(entry["pid"] ?? 0)").font(.caption).foregroundColor(.secondary)
@@ -1701,17 +1701,17 @@ struct DeveloperDiagnosticsView: View {
                     }
                 }
                 Section {
-                    Button("Copy Filtered Logs") { UIPasteboard.general.string = filtered.map { String(describing: $0["message"] ?? "") }.joined(separator: "\n") }
-                    Button("Export Full Diagnostic Bundle") {
+                    Button("复制已过滤日志") { UIPasteboard.general.string = filtered.map { String(describing: $0["message"] ?? "") }.joined(separator: "\n") }
+                    Button("导出完整诊断包") {
                         Task.detached {
                             do { let url = try LRRuntimeBridge.exportFullDiagnosticBundle(); await MainActor.run { share = ExportItem(url: url) } }
                             catch { await MainActor.run { failure = error.localizedDescription } }
                         }
                     }
-                    Text("Export includes redacted diagnostic records and recent display logs. Browser profiles, cookies, keys, input payloads and arbitrary application output are excluded.").font(.caption)
+                    Text("导出内容包括脱敏诊断记录与近期显示日志。不包含浏览器配置、Cookie、密钥、输入内容及任意应用输出。").font(.caption)
                     if let failure { Text(failure).foregroundColor(.red) }
                 }
-            }.navigationTitle("Developer Diagnostics").toolbar { Button("Done") { dismiss() } }
+            }.navigationTitle("开发者诊断").toolbar { Button("完成") { dismiss() } }
         }.navigationViewStyle(.stack).onAppear(perform: refresh).onReceive(tick) { _ in refresh() }.sheet(item: $share) { ShareView(item: $0) }
     }
     private func refresh() { entries = LRRuntimeBridge.diagnosticEntries().compactMap { $0 as? [String: Any] }; health = LRRuntimeBridge.healthSummary() as? [String: Any] ?? [:] }
@@ -1724,13 +1724,13 @@ struct StorageManagementView: View {
     @State private var cleaning = false
     var body: some View {
         List {
-            Section("Persistent storage") { ForEach(usage.keys.sorted(), id: \.self) { key in HStack { Text(key); Spacer(); Text(ByteCountFormatter.string(fromByteCount: usage[key] ?? 0, countStyle: .file)) } } }
-            Section { if let free { Text("Host available: \(ByteCountFormatter.string(fromByteCount: free, countStyle: .file))") }
-                Button("Clean Temporary Files") { cleaning = true }
-                Text("Removes only LinuxRunner's inactive installation staging files. User files, environments, packages and browser profiles are preserved.").font(.caption)
+            Section("持久存储") { ForEach(usage.keys.sorted(), id: \.self) { key in HStack { Text(key); Spacer(); Text(ByteCountFormatter.string(fromByteCount: usage[key] ?? 0, countStyle: .file)) } } }
+            Section { if let free { Text("主机可用：\(ByteCountFormatter.string(fromByteCount: free, countStyle: .file))") }
+                Button("清理临时文件") { cleaning = true }
+                Text("仅移除 LinuxRunner 未使用的安装暂存文件。用户文件、环境、软件包与浏览器配置会保留。").font(.caption)
             }
-        }.navigationTitle("Storage").onAppear(perform: measure)
-        .confirmationDialog("Remove inactive temporary installation files?", isPresented: $cleaning) { Button("Clean Temporary Files") {
+        }.navigationTitle("存储").onAppear(perform: measure)
+        .confirmationDialog("移除未使用的临时安装文件？", isPresented: $cleaning) { Button("清理临时文件") {
             let staging = LRRuntimeBridge.managedStorageURL().appendingPathComponent("installer-temporary")
             // Installer creates this namespace exclusively; no rootfs/exchange paths.
             if !UserDefaults.standard.bool(forKey: "InstallerActive") { try? FileManager.default.removeItem(at: staging) }
@@ -1743,11 +1743,11 @@ struct StorageManagementView: View {
             var values: [String: Int64] = [:]
             for e in items { values["\(e.name) rootfs"] = StorageUsage.bytes(LRRuntimeBridge.rootURL(e.rootfsName)); values["\(e.name) shared files"] = StorageUsage.bytes(LRRuntimeBridge.exchangeURL(e.rootfsName)); values["\(e.name) package cache (part of rootfs)"] = StorageUsage.bytes(LRRuntimeBridge.rootURL(e.rootfsName).appendingPathComponent("data/var/cache")) }
             let base = LRRuntimeBridge.managedStorageURL()
-            values["Diagnostics"] = StorageUsage.bytes(base.deletingLastPathComponent().appendingPathComponent("LinuxRunnerDiagnostics"))
-            values["Installation downloads"] = StorageUsage.bytes(base.appendingPathComponent("downloads"))
-            values["Installation staging"] = StorageUsage.bytes(base.appendingPathComponent("installer-temporary"))
-            values["Total persistent container"] = StorageUsage.bytes(base)
-            values["Bundled application"] = StorageUsage.bytes(Bundle.main.bundleURL)
+            values["诊断"] = StorageUsage.bytes(base.deletingLastPathComponent().appendingPathComponent("LinuxRunnerDiagnostics"))
+            values["安装下载"] = StorageUsage.bytes(base.appendingPathComponent("downloads"))
+            values["安装暂存"] = StorageUsage.bytes(base.appendingPathComponent("installer-temporary"))
+            values["持久容器总大小"] = StorageUsage.bytes(base)
+            values["内置应用"] = StorageUsage.bytes(Bundle.main.bundleURL)
             let available = try? base.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage
             await MainActor.run { usage = values; free = available }
         }
@@ -1845,11 +1845,11 @@ struct ExecutionEngineView: View {
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .navigationTitle("JIT").navigationBarTitleDisplayMode(.inline)
-        .alert("Retry JIT Activation?", isPresented: $confirmJITRetry) {
-            Button("Cancel", role: .cancel) { }
-            Button("Retry JIT") { activate(retryQuarantined: true) }
+        .alert("重试激活 JIT？", isPresented: $confirmJITRetry) {
+            Button("取消", role: .cancel) { }
+            Button("重试 JIT") { activate(retryQuarantined: true) }
         } message: {
-            Text("An earlier activation ended before verification. Save your Linux work first: another attempt may close LinuxRunner. This retries the method for this iOS version once; automatic retries remain blocked if it fails again.")
+            Text("上一次激活在验证前结束。请先保存 Linux 中的工作：再次尝试可能会关闭 LinuxRunner。此操作会针对当前 iOS 版本重试一次该方法；若再次失败，自动重试仍会被阻止。")
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             if requested { activateWhenAttached() } else { refresh() }
@@ -1874,8 +1874,8 @@ struct ExecutionEngineView: View {
             Text(heroDetail).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             if compiled {
                 HStack(spacing: 20) {
-                    metric("Running", active ? "JIT" : "Interpreter")
-                    metric("Debugger", debugger ? "Attached" : "None")
+                    metric("Running", active ? "JIT" : "解释器")
+                    metric("Debugger", debugger ? "Attached" : "无")
                     metric("Translated", "\((report["blocks"] as? NSNumber)?.uint64Value ?? 0)")
                 }.padding(.top, 4)
             }
@@ -1889,7 +1889,7 @@ struct ExecutionEngineView: View {
             ? "The code region is verified. Guest code is translated as soon as Linux runs." : "LinuxRunner runs translated ARM64 code; code it cannot translate stays on the interpreter."
         case .available: return "A debugger is attached. Tap Activate JIT to verify and start it."
         case .activating: return builtIn.busy != nil ? "Enabling JIT inside LinuxRunner…" : "Waiting for StikDebug. Return to LinuxRunner when it says JIT was enabled."
-        case .setupRequired: return builtInReady ? "Ready to enable. Connect LocalDevVPN, then tap Enable JIT." : "JIT needs a one-time setup: a pairing file and LocalDevVPN. The interpreter keeps working meanwhile."
+        case .setupRequired: return builtInReady ? "Ready to enable. Connect LocalDevVPN, then tap Enable JIT." : "JIT 需要一次性设置：配对文件与 LocalDevVPN。在此期间解释器仍可正常工作。"
         case .unavailable: return "JIT could not be enabled. The interpreter is running."
         case .failed: return "A previous activation ended LinuxRunner, so automatic attempts are paused."
         case .off: return "The interpreter is selected. Choose Automatic below to use the JIT when iOS allows it."
@@ -1913,7 +1913,7 @@ struct ExecutionEngineView: View {
                 if stikDebugInstalled { Button("Use StikDebug Instead") { requestAttachment() }.font(.footnote).frame(maxWidth: .infinity) }
             } else {
                 Button { requestAttachment() } label: {
-                    Label(debugger ? "Activate JIT" : "Activate with StikDebug", systemImage: "bolt.fill").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                    Label(debugger ? "Activate JIT" : "使用 StikDebug 激活", systemImage: "bolt.fill").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent).tint(.orange)
                 .disabled(presentation.state == .activating)
@@ -1924,7 +1924,7 @@ struct ExecutionEngineView: View {
             .frame(maxWidth: .infinity)
             if let message { Label(message, systemImage: "info.circle").font(.footnote).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
             Text(txm
-                 ? "This device needs StikDebug's universal.js script. LinuxRunner asks StikDebug for it, then prepares its code region while StikDebug stays attached."
+                 ? "此设备需要 StikDebug 的 universal.js 脚本。LinuxRunner 会向 StikDebug 请求该脚本，并在 StikDebug 保持附加期间准备其代码区。"
                  : "StikDebug attaches to LinuxRunner and detaches; LinuxRunner then checks that iOS allows its code region.")
                 .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
@@ -1935,25 +1935,25 @@ struct ExecutionEngineView: View {
             if let reason = BuiltInJIT.unavailableReason {
                 Text(reason).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("Enables JIT inside LinuxRunner, without opening another app. It needs this iPhone's pairing file once and LocalDevVPN connected while it enables JIT.")
+                Text("在 LinuxRunner 内部启用 JIT，无需打开其他应用。首次需要本机的配对文件，且在启用 JIT 时需连接 LocalDevVPN。")
                     .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 step(1, "Pair with this \(UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone")", done: builtIn.hasPairingFile, detail: builtIn.hasPairingFile
-                     ? "Paired. The pairing stays on this device."
+                     ? "已配对，配对信息保存在本机"
                      : OnDevicePairing.isSupported
-                        ? "Pair right here: no computer needed."
-                        : "Pairing on the device needs iOS 27. Make a pairing file once on a computer (jitterbugpair or iloader, or export it from SideStore) and import it.")
+                        ? "直接在此配对，无需电脑"
+                        : "机内配对需要 iOS 27。请在电脑上生成一次配对文件（jitterbugpair 或 iloader，或从 SideStore 导出）后导入")
                 pairingPanel
-                step(2, "LocalDevVPN", done: nil, detail: vpnInstalled ? "Installed. Connect it (on Wi-Fi) before enabling JIT." : "Install LocalDevVPN from the App Store and connect it. iOS's developer services are reached through it; nothing leaves the iPhone.")
+                step(2, "LocalDevVPN", done: nil, detail: vpnInstalled ? "已安装。启用 JIT 前请先（在 Wi-Fi 下）连接它" : "Install LocalDevVPN from the App Store and connect it. iOS's developer services are reached through it; nothing leaves the iPhone.")
                 if vpnInstalled, let url = URL(string: "localdevvpn://enable") {
-                    Button { UIApplication.shared.open(url) } label: { Label("Open LocalDevVPN", systemImage: "network.badge.shield.half.filled").frame(maxWidth: .infinity, minHeight: 36) }.buttonStyle(.bordered)
+                    Button { UIApplication.shared.open(url) } label: { Label("打开 LocalDevVPN", systemImage: "network.badge.shield.half.filled").frame(maxWidth: .infinity, minHeight: 36) }.buttonStyle(.bordered)
                 }
-                step(3, "Developer Mode", done: nil, detail: "Settings › Privacy & Security › Developer Mode, if iOS shows it.")
-                step(4, "Check and enable", done: presentation.state == .active, detail: "Check Setup mounts Apple's Developer Disk Image the first time (a download of about 20 MB). Enable JIT then attaches and LinuxRunner verifies JIT itself.")
+                step(3, "开发者模式", done: nil, detail: "设置 › 隐私与安全性 › 开发者模式（若 iOS 显示该项）")
+                step(4, "检查并启用", done: presentation.state == .active, detail: "Check Setup mounts Apple's Developer Disk Image the first time (a download of about 20 MB). Enable JIT then attaches and LinuxRunner verifies JIT itself.")
                 HStack(spacing: 10) {
                     Button { builtIn.prepare() } label: {
                         HStack(spacing: 6) { if builtIn.busy == "Preparing" { ProgressView() }; Text("Check Setup") }.frame(maxWidth: .infinity, minHeight: 36)
                     }.buttonStyle(.bordered).disabled(!builtIn.hasPairingFile || builtIn.busy != nil)
-                    Button { enableBuiltIn() } label: { Text("Enable JIT").frame(maxWidth: .infinity, minHeight: 36) }
+                    Button { enableBuiltIn() } label: { Text("启用 JIT").frame(maxWidth: .infinity, minHeight: 36) }
                         .buttonStyle(.borderedProminent).tint(.orange).disabled(!builtIn.hasPairingFile || builtIn.busy != nil || presentation.state == .active)
                 }
                 if let text = builtIn.lastMessage {
@@ -1962,8 +1962,8 @@ struct ExecutionEngineView: View {
                 }
                 Toggle(isOn: Binding(get: { builtIn.automatic }, set: { builtIn.automatic = $0 })) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Enable at Launch").font(.subheadline.weight(.medium))
-                        Text("When LocalDevVPN is connected, JIT is enabled each time LinuxRunner opens.").font(.caption).foregroundStyle(.secondary)
+                        Text("启动时自动启用").font(.subheadline.weight(.medium))
+                        Text("当 LocalDevVPN 已连接时，每次打开 LinuxRunner 都会启用 JIT。").font(.caption).foregroundStyle(.secondary)
                     }
                 }.tint(.orange).disabled(!builtIn.hasPairingFile)
             }
@@ -1974,7 +1974,7 @@ struct ExecutionEngineView: View {
         case .waiting, .pin:
             VStack(spacing: 12) {
                 if case .pin(let code) = pairing.phase {
-                    Text("Enter this code in Settings").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                    Text("在「设置」中输入此代码").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                     HStack(spacing: 8) {
                         ForEach(Array(code.enumerated()), id: \.offset) { _, digit in
                             Text(String(digit)).font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
@@ -1982,22 +1982,22 @@ struct ExecutionEngineView: View {
                                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(.tertiarySystemGroupedBackground)))
                         }
                     }
-                    .accessibilityElement(children: .ignore).accessibilityLabel("Pairing code \(code)")
-                    Button { UIPasteboard.general.string = code } label: { Label("Copy Code", systemImage: "doc.on.doc").font(.footnote) }
+                    .accessibilityElement(children: .ignore).accessibilityLabel("配对码 \(code)")
+                    Button { UIPasteboard.general.string = code } label: { Label("复制代码", systemImage: "doc.on.doc").font(.footnote) }
                 } else {
                     ProgressView()
-                    Text("Waiting for Settings").font(.subheadline.weight(.medium))
+                    Text("等待「设置」中操作").font(.subheadline.weight(.medium))
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    pairingInstruction("1", "Open Settings › Privacy & Security › Developer Mode.")
-                    pairingInstruction("2", "Tap Pair Device and choose LinuxRunner.")
-                    pairingInstruction("3", "Type the code shown here. LinuxRunner saves the pairing by itself.")
+                    pairingInstruction("1", "打开「设置 › 隐私与安全性 › 开发者模式」")
+                    pairingInstruction("2", "点按「配对设备」并选择 LinuxRunner")
+                    pairingInstruction("3", "输入此处显示的代码，LinuxRunner 会自动保存配对信息")
                 }
                 HStack(spacing: 10) {
                     if let settings = URL(string: UIApplication.openSettingsURLString) {
-                        Button { UIApplication.shared.open(settings) } label: { Label("Open Settings", systemImage: "gear").frame(maxWidth: .infinity, minHeight: 36) }.buttonStyle(.borderedProminent).tint(.orange)
+                        Button { UIApplication.shared.open(settings) } label: { Label("打开「设置」", systemImage: "gear").frame(maxWidth: .infinity, minHeight: 36) }.buttonStyle(.borderedProminent).tint(.orange)
                     }
-                    Button("Cancel", role: .cancel) { pairing.cancel() }.buttonStyle(.bordered)
+                    Button("取消", role: .cancel) { pairing.cancel() }.buttonStyle(.bordered)
                 }
             }
             .padding(14).frame(maxWidth: .infinity)
@@ -2006,19 +2006,19 @@ struct ExecutionEngineView: View {
         default:
             VStack(spacing: 8) {
                 if case .paired(let device) = pairing.phase {
-                    Label("Paired with \(device)", systemImage: "checkmark.seal.fill").font(.footnote.weight(.semibold)).foregroundStyle(.green)
+                    Label("已与 \(device) 配对", systemImage: "checkmark.seal.fill").font(.footnote.weight(.semibold)).foregroundStyle(.green)
                 }
                 if case .failed(let reason) = pairing.phase {
                     Label(reason, systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                 }
                 HStack(spacing: 10) {
                     if OnDevicePairing.isSupported {
-                        Button { pairing.start() } label: { Label(builtIn.hasPairingFile ? "Pair Again" : "Pair on This Device", systemImage: "link.badge.plus").frame(maxWidth: .infinity, minHeight: 36) }
+                        Button { pairing.start() } label: { Label(builtIn.hasPairingFile ? "重新配对" : "在本机配对", systemImage: "link.badge.plus").frame(maxWidth: .infinity, minHeight: 36) }
                             .buttonStyle(.borderedProminent).tint(builtIn.hasPairingFile ? .gray : .orange)
                     }
-                    Button { importingPairing = true } label: { Label(OnDevicePairing.isSupported ? "Import" : (builtIn.hasPairingFile ? "Replace File" : "Import Pairing File"), systemImage: "doc.badge.plus").frame(maxWidth: .infinity, minHeight: 36) }
+                    Button { importingPairing = true } label: { Label(OnDevicePairing.isSupported ? "Import" : (builtIn.hasPairingFile ? "替换文件" : "导入配对文件"), systemImage: "doc.badge.plus").frame(maxWidth: .infinity, minHeight: 36) }
                         .buttonStyle(.bordered)
-                    if builtIn.hasPairingFile { Button(role: .destructive) { builtIn.removePairing() } label: { Image(systemName: "trash").frame(minHeight: 36) }.buttonStyle(.bordered).accessibilityLabel("Remove pairing") }
+                    if builtIn.hasPairingFile { Button(role: .destructive) { builtIn.removePairing() } label: { Image(systemName: "trash").frame(minHeight: 36) }.buttonStyle(.bordered).accessibilityLabel("移除配对") }
                 }
             }
         }
@@ -2037,13 +2037,13 @@ struct ExecutionEngineView: View {
 
     private var setupCard: some View {
         card("Or Use StikDebug", symbol: "list.number", colors: [.blue, .indigo]) {
-            step(1, "Install StikDebug", done: stikDebugInstalled, detail: "Free, from stikdebug.xyz. It enables JIT for apps on your iPhone without a jailbreak.")
-            step(2, "Turn on Developer Mode", done: nil, detail: "Settings › Privacy & Security › Developer Mode. iOS restarts once.")
-            step(3, "Import the pairing file in StikDebug", done: nil, detail: "Created once on a computer (StikDebug explains how). It stays on the iPhone.")
-            step(4, "Connect LocalDevVPN", done: vpnInstalled ? nil : false, detail: "StikDebug talks to iOS through this local VPN on Wi-Fi. Nothing leaves the iPhone.")
-            step(5, "Tap Activate with StikDebug", done: presentation.state == .active, detail: txm ? "StikDebug asks to use universal.js: allow it." : "Return to LinuxRunner when StikDebug finishes.")
+            step(1, "Install StikDebug", done: stikDebugInstalled, detail: "免费，来自 stikdebug.xyz。无需越狱即可为 iPhone 上的 App 启用 JIT。")
+            step(2, "开启开发者模式", done: nil, detail: "设置 › 隐私与安全性 › 开发者模式，iOS 会重启一次")
+            step(3, "在 StikDebug 中导入配对文件", done: nil, detail: "在电脑上生成一次（StikDebug 会说明方法），保存在 iPhone 上")
+            step(4, "Connect LocalDevVPN", done: vpnInstalled ? nil : false, detail: "StikDebug 通过该本地 VPN 在 Wi-Fi 下与 iOS 通信，所有数据均不离开 iPhone")
+            step(5, "点按「使用 StikDebug 激活」", done: presentation.state == .active, detail: txm ? "StikDebug asks to use universal.js: allow it." : "StikDebug 完成后返回 LinuxRunner")
             if !stikDebugInstalled, let url = URL(string: "https://stikdebug.xyz") {
-                Link(destination: url) { Label("Get StikDebug", systemImage: "safari").frame(maxWidth: .infinity, minHeight: 40) }.buttonStyle(.bordered)
+                Link(destination: url) { Label("获取 StikDebug", systemImage: "safari").frame(maxWidth: .infinity, minHeight: 40) }.buttonStyle(.bordered)
             }
         }
     }
@@ -2062,31 +2062,31 @@ struct ExecutionEngineView: View {
     }
 
     private var modeCard: some View {
-        card("Automatic Activation", symbol: "gearshape.2.fill", colors: [.indigo, .purple]) {
-            Picker("Mode", selection: $mode) {
-                Text("Interpreter").tag("interpreter")
-                Text("Automatic").tag("automatic")
+        card("自动激活", symbol: "gearshape.2.fill", colors: [.indigo, .purple]) {
+            Picker("模式", selection: $mode) {
+                Text("解释器").tag("interpreter")
+                Text("自动").tag("automatic")
                 Text("JIT").tag("jit")
             }
             .pickerStyle(.segmented)
             .onChange(of: mode) { LRRuntimeBridge.setExecutionMode($0); refresh() }
-            Text("Automatic checks each time you return to LinuxRunner and starts the JIT once iOS allows it; until then the interpreter runs. Interpreter never uses the JIT.")
+            Text("「自动」会在每次返回 LinuxRunner 时检查，一旦 iOS 允许即启动 JIT；在此之前使用解释器运行。「解释器」模式始终不使用 JIT。")
                 .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var detailsCard: some View {
-        card("Diagnostics", symbol: "stethoscope", colors: [.pink, .red]) {
-            row("Runtime state", report["state"] as? String ?? "")
-            row("Native code", "\((report["code_kb"] as? NSNumber)?.uint64Value ?? 0) KB")
-            row("Native segments", "\((report["segments"] as? NSNumber)?.uint64Value ?? 0)")
-            row("Method", txm ? "Prepared region (TXM, universal.js)" : "Classic (debugger-assisted)")
-            row("StikDebug", stikDebugInstalled ? "Installed" : "Not found")
-            row("Built-in helper", BuiltInJIT.unavailableReason == nil ? (builtIn.hasPairingFile ? "Ready" : "Needs pairing file") : "Unavailable")
+        card("诊断", symbol: "stethoscope", colors: [.pink, .red]) {
+            row("运行环境状态", report["state"] as? String ?? "")
+            row("原生代码", "\((report["code_kb"] as? NSNumber)?.uint64Value ?? 0) KB")
+            row("原生代码段", "\((report["segments"] as? NSNumber)?.uint64Value ?? 0)")
+            row("Method", txm ? "已准备代码区（TXM、universal.js）" : "经典模式（调试器辅助）")
+            row("StikDebug", stikDebugInstalled ? "已安装" : "未找到")
+            row("内置辅助组件", BuiltInJIT.unavailableReason == nil ? (builtIn.hasPairingFile ? "Ready" : "Needs pairing file") : "Unavailable")
             row("iOS", report["os"] as? String ?? "")
             Text(report["detail"] as? String ?? "").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Button { UIPasteboard.general.string = diagnosticsText; copied = true } label: {
-                Label(copied ? "Copied" : "Copy Diagnostics", systemImage: copied ? "checkmark" : "doc.on.doc").font(.footnote)
+                Label(copied ? "Copied" : "复制诊断信息", systemImage: copied ? "checkmark" : "doc.on.doc").font(.footnote)
             }
         }
     }
@@ -2102,7 +2102,7 @@ struct ExecutionEngineView: View {
 
     private var compatibilityCard: some View {
         card("Compatibility", symbol: "iphone.gen3", colors: [.teal, .green]) {
-            Text("JIT works on the iOS versions StikDebug supports; on iOS 26 and later, newer devices use its universal.js script. It needs Wi-Fi with LocalDevVPN while activating; once active it lasts until LinuxRunner is closed. The JIT translates guest code to native ARM64 and falls back to the interpreter for anything it does not handle, so programs behave the same either way. Measured speed-ups depend on the workload.")
+            Text("JIT 适用于 StikDebug 支持的 iOS 版本；iOS 26 及更新的设备使用其 universal.js 脚本。激活时需要 Wi-Fi 并连接 LocalDevVPN；激活成功后持续到 LinuxRunner 关闭。JIT 将来宾代码翻译为原生 ARM64，未覆盖部分回退到解释器，因此程序行为一致，实际加速幅度取决于负载。")
                 .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -2148,7 +2148,7 @@ struct ExecutionEngineView: View {
                     timer.invalidate(); activate(); requested = false
                 } else if Date().timeIntervalSince(started) > 30 {
                     timer.invalidate(); requested = false
-                    message = "StikDebug did not stay attached to LinuxRunner. In StikDebug, check that LocalDevVPN is connected and its pairing file is current, then tap Use StikDebug Instead again (LinuxRunner sends StikDebug the universal.js script itself)."
+                    message = "StikDebug 未保持附加到 LinuxRunner。请在 StikDebug 中确认 LocalDevVPN 已连接且配对文件为最新，然后再次点按「改用 StikDebug」（universal.js 脚本由 LinuxRunner 自行发送给 StikDebug）。"
                     refresh()
                 }
             }
@@ -2158,12 +2158,12 @@ struct ExecutionEngineView: View {
         // Already attached (or Classic permission still valid): verify directly.
         if debugger && !txm { activate(); return }
         guard let url = LRRuntimeBridge.stikDebugRequestURL(), UIApplication.shared.canOpenURL(url) else {
-            message = "StikDebug is not installed. Follow the setup steps below, then try again."
+            message = "未安装 StikDebug。请按下方步骤设置后重试"
             return
         }
         requested = true; message = nil
-        LRRuntimeBridge.logCategory("JIT", event: "StikDebug attachment requested")
-        UIApplication.shared.open(url, options: [:]) { opened in if !opened { requested = false; message = "StikDebug could not be opened." } }
+        LRRuntimeBridge.logCategory("JIT", event: "已请求附加 StikDebug")
+        UIApplication.shared.open(url, options: [:]) { opened in if !opened { requested = false; message = "无法打开 StikDebug" } }
     }
 }
 
@@ -2178,7 +2178,7 @@ private struct ApplicationGridView: View {
     let run: (LinuxApplication) -> Void
     @State private var selectedRoot = LRRuntimeBridge.activeRootName()
     @State private var search = ""
-    @State private var category = "All"
+    @State private var category = "全部"
     @State private var favorites = Set<String>()
     @State private var recent = [String]()
     private var environment: LinuxEnvironment? { manager.environments.first { $0.rootfsName == selectedRoot } }
@@ -2187,7 +2187,7 @@ private struct ApplicationGridView: View {
         var seen = Set<String>()
         return (manager.graphical + environment.applications.filter { $0.displayMode == .application }).filter { seen.insert($0.launchKey).inserted }
     }
-    private var categories: [String] { ["All", "Favorites", "Recent"] + Set(available.flatMap { $0.categories ?? [] }).sorted() }
+    private var categories: [String] { ["全部", "Favorites", "Recent"] + Set(available.flatMap { $0.categories ?? [] }).sorted() }
     private var filtered: [LinuxApplication] {
         available.filter { app in
             (category == "All" || category == "Favorites" && favorites.contains(app.launchKey) || category == "Recent" && recent.contains(app.launchKey) || (app.categories ?? []).contains(category)) &&
@@ -2215,22 +2215,22 @@ private struct ApplicationGridView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Picker("Environment", selection: $selectedRoot) {
+                Picker("环境", selection: $selectedRoot) {
                     ForEach(manager.environments) { Text($0.name).tag($0.rootfsName) }
                 }.pickerStyle(.menu)
                 HStack {
-                    Label(environment.map { manager.active($0) ? "Runtime running" : "Environment stopped" } ?? "No environment", systemImage: "display")
+                    Label(environment.map { manager.active($0) ? "运行环境运行中" : "环境已停止" } ?? "No environment", systemImage: "display")
                     Spacer()
                     if manager.discovering { ProgressView() }
-                    Button { manager.refresh() } label: { Image(systemName: "arrow.clockwise") }.accessibilityLabel("Refresh Applications")
+                    Button { manager.refresh() } label: { Image(systemName: "arrow.clockwise") }.accessibilityLabel("刷新应用")
                 }.font(.caption).foregroundColor(.secondary)
                 if let environment, !manager.active(environment) {
-                    Text("Select this environment for the next launch, then reopen LinuxRunner. Its installed packages and files are preserved.").font(.callout)
-                    Button("Use on Next Launch") { LRRuntimeBridge.setNextRootName(environment.rootfsName) }
+                    Text("选择此环境作为下次启动项，然后重新打开 LinuxRunner。已安装的软件包与文件会保留。").font(.callout)
+                    Button("下次启动时使用") { LRRuntimeBridge.setNextRootName(environment.rootfsName) }
                 } else {
-                    Picker("Category", selection: $category) { ForEach(categories, id: \.self) { Text($0).tag($0) } }.pickerStyle(.menu)
+                    Picker("类别", selection: $category) { ForEach(categories, id: \.self) { Text($0).tag($0) } }.pickerStyle(.menu)
                     if filtered.isEmpty && !manager.discovering {
-                        Text(available.isEmpty ? "No graphical desktop entries found. Install an application through App Manager or create an advanced launcher." : "No applications match this filter.").foregroundColor(.secondary)
+                        Text(available.isEmpty ? "未找到图形桌面条目。请通过「应用管理器」安装应用，或创建高级启动器" : "没有符合此筛选条件的应用").foregroundColor(.secondary)
                     }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 14)], spacing: 14) {
                         ForEach(filtered, id: \.launchKey) { app in
@@ -2242,29 +2242,29 @@ private struct ApplicationGridView: View {
                                         Image(systemName: "app.fill").font(.system(size: 38)).frame(width: 48, height: 48).foregroundColor(.accentColor)
                                     }
                                     Text(app.name).font(.headline).foregroundColor(.primary).lineLimit(2)
-                                    Text(app.genericName ?? "Linux application").font(.caption).foregroundColor(.secondary).lineLimit(1)
+                                    Text(app.genericName ?? "Linux 应用").font(.caption).foregroundColor(.secondary).lineLimit(1)
                                     if favorites.contains(app.launchKey) { Image(systemName: "star.fill").font(.caption).foregroundColor(.yellow) }
                                 }.frame(maxWidth: .infinity, minHeight: 142).padding(12)
                                     .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
                             }.buttonStyle(.plain).accessibilityIdentifier("launch-" + app.name)
                                 .contextMenu {
-                                    Button("Launch") { launch(app) }
-                                    Button(favorites.contains(app.launchKey) ? "Remove Favorite" : "Add Favorite") { favorite(app) }
+                                    Button("启动") { launch(app) }
+                                    Button(favorites.contains(app.launchKey) ? "取消收藏" : "添加收藏") { favorite(app) }
                                     Text(app.command)
                                 }
                         }
                     }
-                    Text("Discovery identifies installed launchers; it does not certify application compatibility. Applications launch into the shared desktop. Returning to LinuxRunner retains its windows; Stop Desktop ends the owned session.").font(.footnote).foregroundColor(.secondary)
+                    Text("检测仅识别已安装的启动器，不保证应用兼容性。应用会启动到共享桌面中。返回 LinuxRunner 会保留其窗口；「停止桌面」会结束对应会话。").font(.footnote).foregroundColor(.secondary)
                     if let environment {
-                        NavigationLink("App Manager", destination: PackageView(environment: environment, manager: manager, run: run))
-                        NavigationLink("Advanced Command Launcher", destination: LauncherEditor { manager.add(application: $0, to: environment) })
+                        NavigationLink("应用管理器", destination: PackageView(environment: environment, manager: manager, run: run))
+                        NavigationLink("高级命令启动器", destination: LauncherEditor { manager.add(application: $0, to: environment) })
                     }
                 }
             }.padding()
         }.background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle("Applications").searchable(text: $search, prompt: "Search installed applications")
+            .navigationTitle("应用").searchable(text: $search, prompt: "搜索已安装应用")
             .onAppear { loadPreferences(); manager.refresh() }
-            .onChange(of: selectedRoot) { _ in category = "All"; loadPreferences(); manager.refresh() }
+            .onChange(of: selectedRoot) { _ in category = "全部"; loadPreferences(); manager.refresh() }
     }
 }
 
@@ -2295,75 +2295,75 @@ private struct DesktopControlSettings: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { if name == "start", let openDesktop { openDesktop() } else { controller?.performDesktopAction(name) } }
     }
     private func refresh() { state = handle.controller?.desktopControlState() as? [String: Any] ?? [:]; health = LRRuntimeBridge.healthSummary() as? [String: Any] ?? [:]; sharedCapture = LRRuntimeBridge.desktopSharedImagesEnabled() }
-    private func value(_ key: String) -> String { state[key] as? String ?? "Not available" }
+    private func value(_ key: String) -> String { state[key] as? String ?? "不可用" }
     private var alive: Bool { state["alive"] as? Bool == true }
     var body: some View {
         NavigationView {
             Form {
-                Section("Status") {
+                Section("状态") {
                     LabeledContentRow("Session", value: value("state"))
-                    LabeledContentRow("Host thermal state", value: health["host_thermal_state"] as? String ?? "Not reported")
-                    LabeledContentRow("Distribution", value: LRRuntimeBridge.activeEnvironmentIsArch() ? "Arch Linux ARM" : LRRuntimeBridge.activeEnvironmentIsKali() ? "Kali Linux ARM64" : LRRuntimeBridge.activeEnvironmentIsUbuntu() ? "Ubuntu ARM64" : LRRuntimeBridge.activeEnvironmentIsDebian() ? "Debian ARM64" : LRRuntimeBridge.activeEnvironmentIsFedora() ? "Fedora ARM64" : "Alpine ARM64")
-                    LabeledContentRow("Desktop", value: value("desktopEnvironment"))
-                    LabeledContentRow("Linux user", value: value("user"))
-                    LabeledContentRow("Display server", value: value("displayServer"))
+                    LabeledContentRow("主机温度状态", value: health["host_thermal_state"] as? String ?? "未上报")
+                    LabeledContentRow("发行版", value: LRRuntimeBridge.activeEnvironmentIsArch() ? "Arch Linux ARM" : LRRuntimeBridge.activeEnvironmentIsKali() ? "Kali Linux ARM64" : LRRuntimeBridge.activeEnvironmentIsUbuntu() ? "Ubuntu ARM64" : LRRuntimeBridge.activeEnvironmentIsDebian() ? "Debian ARM64" : LRRuntimeBridge.activeEnvironmentIsFedora() ? "Fedora ARM64" : "Alpine ARM64")
+                    LabeledContentRow("桌面", value: value("desktopEnvironment"))
+                    LabeledContentRow("Linux 用户", value: value("user"))
+                    LabeledContentRow("显示服务器", value: value("displayServer"))
                     if health["memory_measured"] as? Bool == true, let bytes = health["host_resident_bytes"] as? NSNumber {
-                        LabeledContentRow("App memory", value: ByteCountFormatter.string(fromByteCount: bytes.int64Value, countStyle: .memory))
-                        Text("Host app resident memory, including the interpreter and guest workloads.").font(.caption).foregroundColor(.secondary)
+                        LabeledContentRow("App 内存", value: ByteCountFormatter.string(fromByteCount: bytes.int64Value, countStyle: .memory))
+                        Text("宿主应用常驻内存，包含解释器与来宾负载。").font(.caption).foregroundColor(.secondary)
                     }
                 }
-                Section("Display") {
-                    LabeledContentRow("Received framebuffer", value: value("framebuffer"))
-                    NavigationLink("Resolution & Viewer Preferences", destination: DesktopPreferencesView())
-                    Toggle("Shared Image Capture", isOn: Binding(get: { sharedCapture }, set: { value in
+                Section("显示") {
+                    LabeledContentRow("已接收帧缓冲", value: value("framebuffer"))
+                    NavigationLink("分辨率与查看器偏好", destination: DesktopPreferencesView())
+                    Toggle("共享图像采集", isOn: Binding(get: { sharedCapture }, set: { value in
                         UserDefaults.standard.set(value, forKey: "LinuxRunnerGUISharedImages")
                         sharedCapture = value
                     }))
-                    Text("Applies after restarting the desktop. Turn off to use socket capture. If shared capture is unavailable, socket capture is used automatically.").font(.caption).foregroundColor(.secondary)
-                    HStack { Button("Fit", action: { action("fit") }); Spacer(); Button("Actual Size", action: { action("actual") }); Spacer(); Button("Full Screen", action: { action("fullscreen") }) }
-                    Toggle("External Desktop Output", isOn: $externalOutput)
-                    LabeledContentRow("External scene", value: state["externalConnected"] as? Bool == true ? "Connected" : "Not connected")
-                    if let maximum = state["screenMaximumRefresh"] as? Int, maximum > 0 { Text("iOS screen capability: up to \(maximum) Hz. This is not measured Linux frame rate.").font(.caption).foregroundColor(.secondary) }
-                    if let modes = state["screenModes"] as? [String], !modes.isEmpty { DisclosureGroup("iOS Screen Modes · Read Only") { ForEach(modes, id: \.self) { Text($0).font(.caption) }; Text("Host screen capabilities; these are not additional guest resolution or refresh-rate controls.").font(.caption).foregroundColor(.secondary) } }
-                    Button("Wireless Display (AirPlay)…") { action("wireless") }
-                    Text("Fit preserves aspect ratio. Guest resolution applies at the next desktop start; the current Xvfb session is retained while changing viewer scaling.").font(.caption).foregroundColor(.secondary)
+                    Text("重启桌面后生效。关闭后改用 socket 采集。若共享采集不可用，会自动使用 socket 采集。").font(.caption).foregroundColor(.secondary)
+                    HStack { Button("适应屏幕", action: { action("fit") }); Spacer(); Button("实际大小", action: { action("actual") }); Spacer(); Button("全屏", action: { action("fullscreen") }) }
+                    Toggle("外接桌面输出", isOn: $externalOutput)
+                    LabeledContentRow("外部场景", value: state["externalConnected"] as? Bool == true ? "Connected" : "Not connected")
+                    if let maximum = state["screenMaximumRefresh"] as? Int, maximum > 0 { Text("iOS 屏幕能力：最高 \(maximum) Hz。这不是测得的 Linux 帧率。").font(.caption).foregroundColor(.secondary) }
+                    if let modes = state["screenModes"] as? [String], !modes.isEmpty { DisclosureGroup("iOS 屏幕模式 · 只读") { ForEach(modes, id: \.self) { Text($0).font(.caption) }; Text("显示的是宿主屏幕能力，并非额外的来宾分辨率或刷新率控制。").font(.caption).foregroundColor(.secondary) } }
+                    Button("无线显示（AirPlay）…") { action("wireless") }
+                    Text("「适应屏幕」保持宽高比。来宾分辨率在下次启动桌面时生效；调整查看器缩放不会中断当前 Xvfb 会话。").font(.caption).foregroundColor(.secondary)
                 }
-                Section("Input") {
+                Section("输入") {
                     Button(state["touchpad"] as? Bool == true ? "Show Desktop on This Device" : state["trackpadRequested"] as? Bool == true ? "Cancel Trackpad Connection" : "Use iPhone as Trackpad") { action("touchpad") }
                     if state["trackpadReady"] as? Bool != true { Text("Enables external output and opens trackpad controls when a separate display and desktop frame are available.").font(.caption).foregroundColor(.secondary) }
-                    Toggle("Touchpad below the desktop in portrait", isOn: $portraitTouchpad)
-                    Text("Uses the space under the desktop on iPhone in portrait. It hides while the keyboard is open; landscape and external displays are unchanged.").font(.caption).foregroundColor(.secondary)
+                    Toggle("竖屏时触控板位于桌面下方", isOn: $portraitTouchpad)
+                    Text("利用 iPhone 竖屏时桌面下方的空间。键盘弹出时自动隐藏；横屏与外接显示不受影响。").font(.caption).foregroundColor(.secondary)
                     Text("Touchpad sensitivity: \(touchpadGain, specifier: "%.2g")×").font(.caption)
-                    Slider(value: $touchpadGain, in: 0.25...4, step: 0.25).accessibilityLabel("Touchpad sensitivity")
+                    Slider(value: $touchpadGain, in: 0.25...4, step: 0.25).accessibilityLabel("触控板灵敏度")
                     Text("Mouse sensitivity: \(mouseGain, specifier: "%.2g")×").font(.caption)
-                    Slider(value: $mouseGain, in: 0.25...4, step: 0.25).accessibilityLabel("Mouse sensitivity")
+                    Slider(value: $mouseGain, in: 0.25...4, step: 0.25).accessibilityLabel("鼠标灵敏度")
                     Text("Scrolling sensitivity: \(scrollGain, specifier: "%.2g")×").font(.caption)
-                    Slider(value: $scrollGain, in: 0.25...4, step: 0.25).accessibilityLabel("Scrolling sensitivity")
-                    NavigationLink("Keyboard & Terminal", destination: TerminalSettingsView())
-                    Button("Paste Clipboard Text") { action("clipboard") }
-                    Text("Slide to move, tap to click, hold and slide to drag; two fingers scroll or tap for right click in touchpad mode. Clipboard text is sent only when requested.").font(.caption).foregroundColor(.secondary)
+                    Slider(value: $scrollGain, in: 0.25...4, step: 0.25).accessibilityLabel("滚动灵敏度")
+                    NavigationLink("键盘与终端", destination: TerminalSettingsView())
+                    Button("粘贴剪贴板文本") { action("clipboard") }
+                    Text("滑动移动、轻点点击、长按滑动拖拽；触控板模式下双指滚动或轻点右键。仅在主动请求时发送剪贴板文本。").font(.caption).foregroundColor(.secondary)
                 }
-                Section("Desktop Session") {
-                    Button(alive ? "Reconnect Viewer" : "Start Desktop") { action("start") }.disabled(!LRRuntimeBridge.isRunning())
-                    Button("Restart Desktop") { pending = "restart" }.disabled(!alive)
-                    Button("Stop Desktop", role: .destructive) { pending = "stop" }.disabled(!alive)
-                    NavigationLink("Desktop Environment", destination: DesktopEnvironmentView())
-                    Button("Install / Repair Desktop Components") { action("install") }.disabled(LRRuntimeBridge.installationRunning())
-                    NavigationLink("Desktop Logs", destination: DesktopLogsContent())
+                Section("桌面会话") {
+                    Button(alive ? "重新连接查看器" : "启动桌面") { action("start") }.disabled(!LRRuntimeBridge.isRunning())
+                    Button("重启桌面") { pending = "restart" }.disabled(!alive)
+                    Button("停止桌面", role: .destructive) { pending = "stop" }.disabled(!alive)
+                    NavigationLink("桌面环境", destination: DesktopEnvironmentView())
+                    Button("安装 / 修复桌面组件") { action("install") }.disabled(LRRuntimeBridge.installationRunning())
+                    NavigationLink("桌面日志", destination: DesktopLogsContent())
                 }
-                Section { NavigationLink("File Sharing", destination: DesktopFileSharingDestination()) }
-                Section("Advanced") {
+                Section { NavigationLink("文件共享", destination: DesktopFileSharingDestination()) }
+                Section("高级") {
                     LabeledContentRow("Presentation", value: value("presenter"))
-                    NavigationLink("Guest Graphics Backend", destination: GraphicsSettingsView())
+                    NavigationLink("来宾图形后端", destination: GraphicsSettingsView())
                     Text(value("statusDetail")).font(.caption).textSelection(.enabled)
-                    Text("Changing the viewer does not replace X11 or create another Linux session. No GPU utilization or wireless performance is inferred from connection state.").font(.caption).foregroundColor(.secondary)
+                    Text("更换查看器不会替换 X11 或创建另一个 Linux 会话。连接状态不用于推断 GPU 占用或无线性能。").font(.caption).foregroundColor(.secondary)
                 }
-            }.navigationTitle("Desktop Settings").toolbar { Button("Done") { dismiss() } }
+            }.navigationTitle("桌面设置").toolbar { Button("完成") { dismiss() } }
         }.navigationViewStyle(.stack).onAppear(perform: refresh).onReceive(tick) { _ in refresh() }
             .alert("\(pending == "restart" ? "Restart" : "Stop") Desktop?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
-                Button("Cancel", role: .cancel) { pending = nil }
-                Button("Continue", role: .destructive) { let operation = pending; pending = nil; if let operation { action(operation) } }
-            } message: { Text("Save documents first. This closes applications in this desktop. Linux files and other terminal sessions are retained.") }
+                Button("取消", role: .cancel) { pending = nil }
+                Button("继续", role: .destructive) { let operation = pending; pending = nil; if let operation { action(operation) } }
+            } message: { Text("请先保存文档。此操作会关闭此桌面中的应用；Linux 文件与其他终端会话会保留。") }
     }
 }
 private struct LabeledContentRow: View {
@@ -2375,8 +2375,8 @@ private struct LabeledContentRow: View {
 private struct DesktopLogsContent: View {
     @State private var entries: [[String: Any]] = []
     @State private var search = ""
-    @State private var component = "All"
-    @State private var severity = "All"
+    @State private var component = "全部"
+    @State private var severity = "全部"
     @State private var loading = false
     @State private var failure: String?
     @State private var share: ExportItem?
@@ -2394,31 +2394,31 @@ private struct DesktopLogsContent: View {
     }
     private func timestamp(_ entry: [String: Any]) -> String {
         let seconds = (entry["timestamp"] as? NSNumber)?.doubleValue ?? 0
-        guard seconds > 0 else { return "Time unavailable" }
+        guard seconds > 0 else { return "时间不可用" }
         let time = Date(timeIntervalSince1970: seconds).formatted(date: .omitted, time: .standard)
         return entry["file_time"] as? Bool == true ? "File updated " + time : time
     }
     private var copiedText: String { filtered.map { "\(timestamp($0)) · \($0["level"] ?? "") · \($0["category"] ?? "")\n\($0["message"] ?? "")" }.joined(separator: "\n\n") }
     var body: some View {
         List {
-            Section("Filters") {
-                Picker("Component", selection: $component) { Text("All").tag("All"); ForEach(Array(Set(entries.compactMap { $0["category"] as? String })).sorted(), id: \.self) { Text($0).tag($0) } }
-                Picker("Severity", selection: $severity) { Text("All").tag("All"); ForEach(["ERROR", "WARNING", "INFO", "DEBUG", "TRACE"], id: \.self) { Text($0).tag($0) } }
-                if loading { ProgressView("Reading bounded diagnostic tails…") }
-                Text("Application output is filtered and redacted. Log-tail timestamps are file modification times, not invented per-line event times.").font(.caption).foregroundColor(.secondary)
+            Section("过滤") {
+                Picker("组件", selection: $component) { Text("全部").tag("全部"); ForEach(Array(Set(entries.compactMap { $0["category"] as? String })).sorted(), id: \.self) { Text($0).tag($0) } }
+                Picker("严重级别", selection: $severity) { Text("全部").tag("全部"); ForEach(["ERROR", "WARNING", "INFO", "DEBUG", "TRACE"], id: \.self) { Text($0).tag($0) } }
+                if loading { ProgressView("正在读取有限的诊断尾部日志…") }
+                Text("应用输出会经过过滤与脱敏。日志尾部时间戳是文件修改时间，并非逐条虚构的事件时间。").font(.caption).foregroundColor(.secondary)
             }
-            Section("Desktop Diagnostics") {
+            Section("桌面诊断") {
                 ForEach(Array(filtered.enumerated()), id: \.offset) { _, entry in
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(timestamp(entry)) · \(entry["level"] ?? "") · \(entry["category"] ?? "")").font(.caption).foregroundColor(.secondary)
                         Text(entry["message"] as? String ?? "").font(.system(.caption, design: .monospaced)).textSelection(.enabled)
                     }
                 }
-                if !loading && filtered.isEmpty { Text("No matching diagnostic records. Start the desktop or refresh after a failure.").foregroundColor(.secondary) }
+                if !loading && filtered.isEmpty { Text("没有匹配的诊断记录。请启动桌面或失败后刷新。").foregroundColor(.secondary) }
             }
-            Section("Share") {
-                Button("Copy Filtered Logs") { UIPasteboard.general.string = copiedText }
-                Button("Export Diagnostic Bundle") {
+            Section("分享") {
+                Button("复制已过滤日志") { UIPasteboard.general.string = copiedText }
+                Button("导出诊断包") {
                     Task.detached {
                         do { let url = try LRRuntimeBridge.exportFullDiagnosticBundle(); await MainActor.run { share = ExportItem(url: url) } }
                         catch { await MainActor.run { failure = error.localizedDescription } }
@@ -2426,14 +2426,14 @@ private struct DesktopLogsContent: View {
                 }
                 if let failure { Text(failure).foregroundColor(.orange) }
             }
-        }.navigationTitle("Desktop Logs").searchable(text: $search, prompt: "Search diagnostic messages")
-            .toolbar { Button("Refresh", action: refresh) }.onAppear(perform: refresh)
+        }.navigationTitle("桌面日志").searchable(text: $search, prompt: "搜索诊断消息")
+            .toolbar { Button("刷新", action: refresh) }.onAppear(perform: refresh)
             .sheet(item: $share) { ShareView(item: $0) }
     }
 }
 private struct DesktopLogsScreen: View {
     @Environment(\.dismiss) private var dismiss
-    var body: some View { NavigationView { DesktopLogsContent().toolbar { Button("Done") { dismiss() } } }.navigationViewStyle(.stack) }
+    var body: some View { NavigationView { DesktopLogsContent().toolbar { Button("完成") { dismiss() } } }.navigationViewStyle(.stack) }
 }
 
 private struct DesktopPreferencesView: View {
@@ -2442,21 +2442,21 @@ private struct DesktopPreferencesView: View {
     @State private var metalPresentation = false
     private var key: String { "LinuxRunnerDesktop.resolution." + LRRuntimeBridge.activeRootName() }
     var body: some View { Form {
-        Section("Next Desktop Start") {
-            Picker("Resolution", selection: $resolution) { Text("640 × 480").tag(0); Text("800 × 600").tag(1); Text("1024 × 768").tag(2); Text("960 × 540 · Wide").tag(3); Text("Fit Screen").tag(4) }
-            Toggle("Immersive Landscape", isOn: $autoFullscreen)
-            Text("Applies after saving documents and stopping the current desktop. The existing session is not resized or interrupted.").font(.caption)
+        Section("下次启动桌面时生效") {
+            Picker("分辨率", selection: $resolution) { Text("640 × 480").tag(0); Text("800 × 600").tag(1); Text("1024 × 768").tag(2); Text("960 × 540 · 宽屏").tag(3); Text("适应屏幕").tag(4) }
+            Toggle("沉浸横屏", isOn: $autoFullscreen)
+            Text("保存文档并停止当前桌面后生效。现有会话不会被调整尺寸或中断。").font(.caption)
         }
-        Section("Interaction") {
-            Text("Landscape uses the available display while preserving aspect ratio. Pinch to zoom; two fingers pan while zoomed, or scroll while fitted. Long press provides right click.")
-            Text("Desktop Settings provides Fit, Actual Size and Full Screen. Use the restore button to bring controls back.")
+        Section("交互") {
+            Text("横屏在保持宽高比的前提下使用可用屏幕。双指捏合缩放；缩放后双指平移，适应模式下双指滚动。长按触发右键。")
+            Text("「桌面设置」提供适应屏幕、实际大小与全屏。使用恢复按钮可唤回控制栏。")
         }
-        Section("Framebuffer Presentation") {
-            Toggle("Metal Presentation · Experimental", isOn: $metalPresentation)
-            Text("Applies when reopening the viewer. Presents received display updates through Metal, with Core Graphics fallback. Enabled by default for SteamOS on iPad when the Linux Metal GPU is active. The Linux GPU and execution engine are selected separately in Settings › Graphics.").font(.caption)
+        Section("帧缓冲呈现") {
+            Toggle("Metal 呈现 · 实验性", isOn: $metalPresentation)
+            Text("重新打开查看器时生效。通过 Metal 呈现收到的显示更新，Core Graphics 作为回退。iPad 上 SteamOS 且 Linux Metal GPU 激活时默认开启。Linux GPU 与执行引擎在「设置 › 图形」中分别选择。").font(.caption)
         }
-        Section("Execution") { Text("ARM64 interpreter; JIT is not required. The renderer for Linux applications is chosen in Settings › Graphics.").font(.caption) }
-    }.navigationTitle("Display & Gestures").onAppear { resolution = LRRuntimeBridge.desktopResolutionIndex(); metalPresentation = LRRuntimeBridge.desktopMetalPresentationEnabled() }.onChange(of: resolution) { UserDefaults.standard.set($0, forKey: key) }.onChange(of: metalPresentation) { UserDefaults.standard.set($0, forKey: "LinuxRunnerDesktop.metalPresentation") } }
+        Section("执行") { Text("ARM64 解释器；无需 JIT。Linux 应用的渲染器在「设置 › 图形」中选择。").font(.caption) }
+    }.navigationTitle("显示与手势").onAppear { resolution = LRRuntimeBridge.desktopResolutionIndex(); metalPresentation = LRRuntimeBridge.desktopMetalPresentationEnabled() }.onChange(of: resolution) { UserDefaults.standard.set($0, forKey: key) }.onChange(of: metalPresentation) { UserDefaults.standard.set($0, forKey: "LinuxRunnerDesktop.metalPresentation") } }
 }
 /// Graphics renderer for Linux applications, plus live evidence of what actually ran on the GPU.
 // Folders the user picks in Files (iPhone, iCloud Drive, other providers or an
@@ -2464,7 +2464,7 @@ private struct DesktopPreferencesView: View {
 // remembered with a bookmark; only folders picked here are reachable.
 // Public host information only: no SSID entitlement, scan, probe or namespace.
 @MainActor private final class HostNetworkStatus: ObservableObject {
-    @Published var status = "Waiting for system path"
+    @Published var status = "等待系统路径"
     @Published var connection = "Unknown"
     @Published var details = ""
     @Published var addresses: [String] = []
@@ -2480,10 +2480,10 @@ private struct DesktopPreferencesView: View {
             let used = names.filter { path.usesInterfaceType($0.0) }.map { $0.1 }.joined(separator: ", ")
             let state = path.status == .satisfied ? "Available" : path.status == .requiresConnection ? "Connection required" : "Unavailable"
             let interfaces = path.availableInterfaces.map { interface in "\(interface.name) · index \(interface.index) · \(names.first(where: { $0.0 == interface.type })?.1 ?? "Other")" }.sorted()
-            let details = "IPv4: \(path.supportsIPv4 ? "yes" : "no") · IPv6: \(path.supportsIPv6 ? "yes" : "no") · DNS: \(path.supportsDNS ? "yes" : "no")" + (path.isExpensive ? " · Metered" : "") + (path.isConstrained ? " · Low Data Mode" : "")
+            let details = "IPv4: \(path.supportsIPv4 ? "yes" : "no") · IPv6: \(path.supportsIPv6 ? "yes" : "no") · DNS: \(path.supportsDNS ? "yes" : "no")" + (path.isExpensive ? " · Metered" : "") + (path.isConstrained ? " · 低数据模式" : "")
             DispatchQueue.main.async { [weak self] in
                 guard let self = self, self.monitor != nil, self.generation == generation else { return }
-                self.status = state; self.connection = used.isEmpty ? "No selected interface" : used
+                self.status = state; self.connection = used.isEmpty ? "未选择接口" : used
                 self.details = details; self.availableInterfaces = interfaces; self.refreshAddresses()
             }
         }
@@ -2514,23 +2514,23 @@ private struct NetworkDiagnosticsView: View {
     var body: some View {
         List {
             Section {
-                HStack { Text("System path"); Spacer(); Text(network.status).foregroundStyle(.secondary) }
-                HStack { Text("Connection"); Spacer(); Text(network.connection).foregroundStyle(.secondary) }
+                HStack { Text("系统路径"); Spacer(); Text(network.status).foregroundStyle(.secondary) }
+                HStack { Text("连接"); Spacer(); Text(network.connection).foregroundStyle(.secondary) }
                 Text(network.details).font(.caption)
-            } header: { Text("iOS Network Path") } footer: { Text("Path availability is not a test of a particular server or of local-network permission. Changes are reported by iOS while this screen is open.") }
+            } header: { Text("iOS 网络路径") } footer: { Text("路径可用性并不代表某个服务器可达或已获得本地网络权限。此页面打开时会显示 iOS 上报的变化。") }
             Section {
                 ForEach(network.addresses, id: \.self) { Text($0).font(.caption.monospaced()).textSelection(.enabled) }
-                Button("Refresh Addresses", action: network.refreshAddresses)
-            } header: { Text("Host Interface Addresses") } footer: { Text("These are real host addresses, shared with iOS and other apps; LinuxRunner has no separate network namespace. Review addresses before sharing a screenshot. No network requests are sent by this screen.") }
-            Section("Interfaces Available to iOS") {
+                Button("刷新地址", action: network.refreshAddresses)
+            } header: { Text("主机接口地址") } footer: { Text("这些是真实的宿主地址，与 iOS 及其他应用共享；LinuxRunner 没有独立网络命名空间。分享截图前请检查地址。此页面不会发送任何网络请求。") }
+            Section("iOS 可用接口") {
                 ForEach(network.availableInterfaces, id: \.self) { Text($0).font(.caption.monospaced()) }
-                Text("An Ethernet adapter recognized by iOS can carry LinuxRunner connections through the host route. This list does not identify its USB chipset or grant Linux direct adapter ownership. The active connection type appears above.").font(.caption).foregroundColor(.secondary)
+                Text("被 iOS 识别的以太网适配器可通过宿主路由承载 LinuxRunner 的连接。此列表不标识其 USB 芯片型号，也不授予 Linux 对适配器的直接所有权。当前连接类型显示在上方。").font(.caption).foregroundColor(.secondary)
             }
             Section {
-                Text("Linux TCP and UDP sockets use host sockets. Linux interface queries expose a read-only compatibility view. Host routing and local-network permission remain controlled by iOS.")
-                Text("Nearby Wi-Fi scanning and raw interface control are unavailable through ordinary public iOS APIs. This screen does not request location access or a Wi-Fi entitlement.")
-            } header: { Text("Capabilities") }
-        }.navigationTitle("Network").onAppear { network.start() }.onDisappear { network.stop() }
+                Text("Linux 的 TCP/UDP socket 使用宿主 socket。Linux 接口查询提供只读兼容视图。宿主路由与本地网络权限仍由 iOS 控制。")
+                Text("普通公开 iOS API 无法进行附近 Wi-Fi 扫描或原始接口控制。此页面不请求定位权限或 Wi-Fi 权利。")
+            } header: { Text("能力") }
+        }.navigationTitle("网络").onAppear { network.start() }.onDisappear { network.stop() }
     }
 }
 
@@ -2559,7 +2559,7 @@ private struct DevicesView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 HStack(spacing: 6) {
-                    LRStatusPill(text: row.works ? "Works" : "Not yet", color: row.works ? .green : .secondary)
+                    LRStatusPill(text: row.works ? "Works" : "尚未", color: row.works ? .green : .secondary)
                     Text(row.detected).font(.caption2).foregroundColor(.secondary).lineLimit(1)
                 }
             }
@@ -2581,50 +2581,50 @@ private struct DevicesView: View {
                     }
                 }
 
-                LRCard(title: "Development Boards", symbol: "memorychip", colors: [.orange, .red]) {
+                LRCard(title: "开发板", symbol: "memorychip", colors: [.orange, .red]) {
                     VStack(spacing: 6) {
-                        NavigationLink(destination: BluetoothSerialView()) { LRNavRow(title: "Bluetooth Serial", subtitle: "ESP32, Arduino BLE → /dev/ttyBLE", symbol: "dot.radiowaves.left.and.right", colors: [.blue, .indigo]) }
+                        NavigationLink(destination: BluetoothSerialView()) { LRNavRow(title: "蓝牙串口", subtitle: "ESP32、Arduino BLE → /dev/ttyBLE", symbol: "dot.radiowaves.left.and.right", colors: [.blue, .indigo]) }
                         Divider()
-                        NavigationLink(destination: USBSerialView()) { LRNavRow(title: "USB Serial Adapter", subtitle: "Pico, ESP32-S3, Leonardo → /dev/ttyMIDI", symbol: "cable.connector", colors: [.teal, .green]) }
+                        NavigationLink(destination: USBSerialView()) { LRNavRow(title: "USB 串口适配器", subtitle: "Pico、ESP32-S3、Leonardo → /dev/ttyMIDI", symbol: "cable.connector", colors: [.teal, .green]) }
                         Divider()
-                        NavigationLink(destination: EmbeddedCompatibilityView()) { LRNavRow(title: "What Works", subtitle: "Embedded development on iPhone", symbol: "checklist", colors: [.purple, .pink]) }
+                        NavigationLink(destination: EmbeddedCompatibilityView()) { LRNavRow(title: "可用功能", subtitle: "在 iPhone 上进行嵌入式开发", symbol: "checklist", colors: [.purple, .pink]) }
                     }.buttonStyle(.plain)
                 }
 
-                LRCard(title: "Mouse & Pointer", symbol: "cursorarrow.rays", colors: [.indigo, .purple]) {
+                LRCard(title: "鼠标与指针", symbol: "cursorarrow.rays", colors: [.indigo, .purple]) {
                     LRChoiceList(choices: [
-                        LRChoice(id: "auto", title: "Automatic", subtitle: "Pointer mode when a mouse or AssistiveTouch is active", symbol: "wand.and.stars"),
-                        LRChoice(id: "touch", title: "Touch Gestures", subtitle: "Tap to click, long press to right-click", symbol: "hand.tap"),
-                        LRChoice(id: "pointer", title: "Mouse Pointer", subtitle: "Clicks at the pointer; drag and double-click", symbol: "cursorarrow"),
+                        LRChoice(id: "auto", title: "自动", subtitle: "鼠标或辅助触控启用时的指针模式", symbol: "wand.and.stars"),
+                        LRChoice(id: "touch", title: "触摸手势", subtitle: "轻点点击，长按右键", symbol: "hand.tap"),
+                        LRChoice(id: "pointer", title: "鼠标指针", subtitle: "在指针处点击；支持拖拽与双击", symbol: "cursorarrow"),
                     ], selection: $mouseMode)
-                    LRMoreInfo(title: "Live input") {
+                    LRMoreInfo(title: "实时输入") {
                         ForEach(inputLines, id: \.self) { line in Text(line).font(.caption.monospaced()) }
-                        Text("Open the desktop, use the mouse, then return here to see which events iOS delivered.")
+                        Text("打开桌面、使用鼠标，然后返回此处查看 iOS 实际投递了哪些事件。")
                     }
                 }
 
-                LRCard(title: "External Display", symbol: "tv", colors: [.cyan, .blue]) {
-                    Toggle("Show the desktop on a connected display", isOn: $externalOutput).font(.subheadline)
-                    Button { wirelessHelp = true } label: { Label("Connect with AirPlay", systemImage: "airplayvideo") }.font(.subheadline.weight(.semibold))
+                LRCard(title: "外接显示器", symbol: "tv", colors: [.cyan, .blue]) {
+                    Toggle("在已连接显示器上显示桌面", isOn: $externalOutput).font(.subheadline)
+                    Button { wirelessHelp = true } label: { Label("通过 AirPlay 连接", systemImage: "airplayvideo") }.font(.subheadline.weight(.semibold))
                     LRMoreInfo {
-                        Text("A USB-C or AirPlay display shows the desktop in its own window while input stays on this device. Choose Desktop → Use This Device as Touchpad for a separate display; mirroring alone shows the same screen on both.")
-                        Text("Resolution is chosen when a desktop starts: restart it with Fit Screen for a new monitor. Software rendering is limited to 1600 × 1200.")
-                        Text("Linux cannot control raw USB devices; devices iOS supports work through the interfaces above.")
+                        Text("USB-C 或 AirPlay 显示器会在独立窗口中显示桌面，输入仍在本机。请在「桌面 → 使用此设备作为触控板」中为独立显示选择触控板；单纯镜像会在两端显示相同画面。")
+                        Text("分辨率在桌面启动时选定：更换显示器请用「适应屏幕」重启桌面。软件渲染上限为 1600 × 1200。")
+                        Text("Linux 无法控制原始 USB 设备；iOS 支持的设备可通过上述接口使用。")
                     }
                 }
             }
             .padding(.horizontal, 20).padding(.vertical, 12).padding(.bottom, 96)
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
-        .navigationTitle("Devices").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("设备").navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: refresh).onReceive(timer) { _ in refresh() }
         .alert(selected?.name ?? "", isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
-            Button("OK", role: .cancel) { selected = nil }
+            Button("确定", role: .cancel) { selected = nil }
         } message: { Text(selected.map { "\($0.detected)\n\n\($0.linux)" } ?? "") }
-        .alert("Wireless Linux Desktop", isPresented: $wirelessHelp) {
-            Button("OK", role: .cancel) { }
+        .alert("无线 Linux 桌面", isPresented: $wirelessHelp) {
+            Button("确定", role: .cancel) { }
         } message: {
-            Text("Connect to the same Wi-Fi as an AirPlay-compatible TV, Apple TV or Mac. Open iOS Control Center → Screen Mirroring and choose it. Then open the Linux desktop. A separate display uses External Desktop Output; otherwise choose Desktop → Wireless Display → Use Full-Screen Desktop. Receiver compatibility varies. Miracast-only receivers are not supported.")
+            Text("连接与 AirPlay 兼容电视、Apple TV 或 Mac 相同的 Wi-Fi。打开 iOS 控制中心 → 屏幕镜像并选择设备，然后打开 Linux 桌面。独立显示请使用「外接桌面输出」；否则选择「桌面 → 无线显示 → 使用全屏桌面」。接收端兼容性各异，不支持仅 Miracast 的接收端。")
         }
     }
     private var inputLines: [String] {
@@ -2641,13 +2641,13 @@ private struct DevicesView: View {
         let controllers = GCController.controllers().map { $0.vendorName ?? "Controller" }
         let keyboard = GCKeyboard.coalesced != nil, mouse = !GCMouse.mice().isEmpty
         rows = [
-            Row(name: "Keyboard", symbol: "keyboard", detected: keyboard ? "Connected" : "None", linux: "Key presses from USB and Bluetooth keyboards go to the Linux desktop and terminal.", works: true, connected: keyboard),
-            Row(name: "Mouse & Trackpad", symbol: "computermouse", detected: mouse ? "Connected" : "None", linux: "Pointer, clicks and scrolling on the desktop through iOS pointer events. On iPhone, iOS provides a pointer through AssistiveTouch.", works: true, connected: mouse),
-            Row(name: "Drives & Folders", symbol: "externaldrive", detected: folders.isEmpty ? "None shared" : "\(available) of \(folders.count)", linux: "Folders you share in File Sharing (on a drive, iCloud or On My iPhone) appear in Linux at /mnt/<name>.", works: true, connected: available > 0),
-            Row(name: "Audio Output", symbol: "hifispeaker", detected: outputs.isEmpty ? "None" : outputs, linux: "Linux sound plays through whatever iOS uses, including USB audio interfaces and headphones.", works: true, connected: !outputs.isEmpty),
-            Row(name: "Microphone", symbol: "mic", detected: "—", linux: "Linux programs cannot record audio in this version.", works: false, connected: false),
-            Row(name: "Game Controllers", symbol: "gamecontroller", detected: controllers.isEmpty ? "None" : controllers.joined(separator: ", "), linux: "Detected by iOS, but not yet passed to Linux programs as joysticks.", works: false, connected: !controllers.isEmpty),
-            Row(name: "USB Serial & Raw USB", symbol: "cable.connector", detected: "—", linux: "iOS gives apps no USB host access to CH340, CP210x or FTDI chips. Use a USB Serial Adapter (USB MIDI), Bluetooth Serial or Wi-Fi instead.", works: false, connected: false),
+            Row(name: "键盘", symbol: "keyboard", detected: keyboard ? "Connected" : "无", linux: "USB 与蓝牙键盘的按键会发送到 Linux 桌面和终端", works: true, connected: keyboard),
+            Row(name: "鼠标与触控板", symbol: "computermouse", detected: mouse ? "Connected" : "无", linux: "通过 iOS 指针事件在桌面上移动指针、点击与滚动。在 iPhone 上，iOS 通过「辅助触控」提供指针", works: true, connected: mouse),
+            Row(name: "磁盘与文件夹", symbol: "externaldrive", detected: folders.isEmpty ? "未共享任何内容" : "\(available) / \(folders.count)", linux: "Folders you share in File Sharing (on a drive, iCloud or On My iPhone) appear in Linux at /mnt/<name>.", works: true, connected: available > 0),
+            Row(name: "音频输出", symbol: "hifispeaker", detected: outputs.isEmpty ? "无" : outputs, linux: "Linux 的声音由 iOS 当前的音频输出播放，包括 USB 音频接口与耳机", works: true, connected: !outputs.isEmpty),
+            Row(name: "麦克风", symbol: "mic", detected: "—", linux: "此版本 Linux 程序无法录音", works: false, connected: false),
+            Row(name: "游戏手柄", symbol: "gamecontroller", detected: controllers.isEmpty ? "无" : controllers.joined(separator: ", "), linux: "已被 iOS 识别，但尚未作为手柄传递给 Linux 程序", works: false, connected: !controllers.isEmpty),
+            Row(name: "USB 串口与原生 USB", symbol: "cable.connector", detected: "—", linux: "iOS 不允许 App 直接访问 CH340、CP210x 或 FTDI 芯片。请改用 USB 串口适配器（USB MIDI）、蓝牙串口或 Wi-Fi", works: false, connected: false),
         ]
     }
 }
@@ -2669,16 +2669,16 @@ private struct DevicesView: View {
 private struct NoticesView: View {
     @Environment(\.dismiss) private var dismiss
     private let components: [(String, String)] = [
-        ("iSH", "LinuxRunner's runtime is derived from iSH. GNU GPL version 3 (contributions after 0e3a4144 also GPL version 2), with the iSH App Store terms in LICENSE.IOS."),
-        ("ios-linuxkit (Rui Carmo)", "LinuxRunner's direct upstream, itself derived from iSH. Same licence terms as iSH."),
-        ("Linux kernel headers", "GNU GPL version 2 with the Linux syscall note."),
-        ("xterm.js, hterm, ghostty-web", "Terminal frontends: MIT (xterm.js), BSD 3-Clause (hterm, The Chromium OS Authors), ghostty-web (see project notices)."),
-        ("Fira Code and JetBrains Mono (Nerd Fonts)", "SIL Open Font License 1.1."),
-        ("Alpine Linux minirootfs 3.24.2 (bundled)", "BusyBox, apk-tools, alpine-baselayout, scanelf: GPL-2.0; musl: MIT; OpenSSL: Apache-2.0; zlib: Zlib; ca-certificates: MPL-2.0 and MIT. Source: Alpine aports."),
-        ("libarchive", "BSD 2-Clause License."),
-        ("glslang and SPIRV-Cross", "BSD 3-Clause / Apache 2.0 (see their notices below)."),
-        ("Mesa (guest graphics, installed from Debian)", "MIT License."),
-        ("Debian and Alpine packages", "Installed from the distributions' official repositories under each package's own license (/usr/share/doc/<package>/copyright in Linux)."),
+        ("iSH", "LinuxRunner 运行环境派生自 iSH。GNU GPL 第 3 版（0e3a4144 之后的贡献同时采用 GPL 第 2 版），iSH 应用商店条款见 LICENSE.IOS"),
+        ("ios-linuxkit（Rui Carmo）", "LinuxRunner 的直接上游，同样派生自 iSH，许可条款与 iSH 相同"),
+        ("Linux 内核头文件", "GNU GPL 第 2 版，附 Linux 系统调用说明"),
+        ("xterm.js、hterm、ghostty-web", "终端前端：MIT（xterm.js）、BSD 3-Clause（hterm，The Chromium OS Authors）、ghostty-web（见项目声明）"),
+        ("Fira Code 与 JetBrains Mono（Nerd Fonts）", "SIL 开放字体许可证 1.1"),
+        ("Alpine Linux minirootfs 3.24.2（内置）", "BusyBox, apk-tools, alpine-baselayout, scanelf: GPL-2.0; musl: MIT; OpenSSL: Apache-2.0; zlib: Zlib; ca-certificates: MPL-2.0 and MIT. Source: Alpine aports."),
+        ("libarchive", "BSD 2-Clause 许可证。"),
+        ("glslang 与 SPIRV-Cross", "BSD 3-Clause / Apache 2.0 (see their notices below)."),
+        ("Mesa（guest 图形，从 Debian 安装）", "MIT License."),
+        ("Debian 与 Alpine 软件包", "Installed from the distributions' official repositories under each package's own license (/usr/share/doc/<package>/copyright in Linux)."),
     ]
     private var bundled: [(String, String)] {
         guard let support = Bundle.main.url(forResource: "GUISupport", withExtension: "bundle") else { return [] }
@@ -2692,8 +2692,8 @@ private struct NoticesView: View {
                 Section { ForEach(components, id: \.0) { item in VStack(alignment: .leading, spacing: 4) { Text(item.0).font(.headline); Text(item.1).font(.footnote).foregroundStyle(.secondary) } } }
                 ForEach(bundled, id: \.0) { item in Section(item.0) { Text(item.1).font(.caption.monospaced()).textSelection(.enabled) } }
             }
-            .navigationTitle("Notices & Credits")
-            .toolbar { Button("Done") { dismiss() } }
+            .navigationTitle("声明与致谢")
+            .toolbar { Button("完成") { dismiss() } }
         }.navigationViewStyle(.stack)
     }
 }
@@ -2713,29 +2713,29 @@ private struct TerminalSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Picker("Text Sharpness", selection: $sharpness) { Text("Sharp").tag("sharp"); Text("Balanced").tag("balanced"); Text("Battery Saver").tag("battery") }
+                Picker("文字清晰度", selection: $sharpness) { Text("锐利").tag("sharp"); Text("均衡").tag("balanced"); Text("省电").tag("battery") }
                     // Re-sending a preference makes open terminals apply the new density now.
                     .onChange(of: sharpness) { _ in prefs.fontSize = prefs.fontSize }
-            } footer: { Text("Sharp draws terminal text at the screen's full resolution. Battery Saver uses one pixel per point, as earlier versions did on iPhone: lighter, but blurry on Retina screens.") }
-            Section("Appearance") {
-                Stepper(value: $fontSize, in: 8...32, step: 1) { HStack { Text("Font Size"); Spacer(); Text("\(Int(fontSize)) pt").foregroundStyle(.secondary) } }
+            } footer: { Text("「锐利」按屏幕完整分辨率绘制终端文字。「省电」采用每点一像素（与早期 iPhone 版本一致）：更轻快，但在 Retina 屏幕上较模糊。") }
+            Section("外观") {
+                Stepper(value: $fontSize, in: 8...32, step: 1) { HStack { Text("字号"); Spacer(); Text("\(Int(fontSize)) pt").foregroundStyle(.secondary) } }
                     .onChange(of: fontSize) { prefs.fontSize = NSNumber(value: $0) }
-                Picker("Cursor", selection: $cursor) { Text("Block").tag(0); Text("Bar").tag(1); Text("Underline").tag(2) }
+                Picker("光标", selection: $cursor) { Text("块状").tag(0); Text("竖条").tag(1); Text("下划线").tag(2) }
                     .onChange(of: cursor) { if let v = CursorStyle(rawValue: $0) { prefs.cursorStyle = v } }
-                Toggle("Blinking Cursor", isOn: $blink).onChange(of: blink) { prefs.blinkCursor = $0 }
-                Picker("Colors", selection: $scheme) { Text("Match System").tag(0); Text("Light").tag(1); Text("Dark").tag(2) }
+                Toggle("光标闪烁", isOn: $blink).onChange(of: blink) { prefs.blinkCursor = $0 }
+                Picker("配色", selection: $scheme) { Text("跟随系统").tag(0); Text("浅色").tag(1); Text("深色").tag(2) }
                     .onChange(of: scheme) { prefs.colorScheme = .init(rawValue: $0) ?? prefs.colorScheme }
             }
             Section {
                 Picker("Caps Lock", selection: $capsLock) { Text("Caps Lock").tag(0); Text("Control").tag(1); Text("Escape").tag(2) }
                     .onChange(of: capsLock) { if let v = CapsLockMapping(rawValue: $0) { prefs.capsLockMapping = v } }
-                Toggle("Option Sends Escape", isOn: $optionEscape).onChange(of: optionEscape) { prefs.optionMapping = $0 ? OptionMapEsc : OptionMapNone }
-                Toggle("Backtick Sends Escape", isOn: $backtickEscape).onChange(of: backtickEscape) { prefs.backtickMapEscape = $0 }
-                Toggle("Ctrl-Space Goes to Linux", isOn: $controlSpace).onChange(of: controlSpace) { prefs.overrideControlSpace = $0 }
-                Toggle("Hide Extra Keys with Hardware Keyboard", isOn: $hideExtraKeys).onChange(of: hideExtraKeys) { prefs.hideExtraKeysWithExternalKeyboard = $0 }
-            } header: { Text("Keyboard") } footer: { Text("The terminal's key bar provides Esc, Tab, Ctrl, Alt and arrow keys on screen. Changes apply to open terminals.") }
+                Toggle("Option 发送 Escape", isOn: $optionEscape).onChange(of: optionEscape) { prefs.optionMapping = $0 ? OptionMapEsc : OptionMapNone }
+                Toggle("反引号发送 Escape", isOn: $backtickEscape).onChange(of: backtickEscape) { prefs.backtickMapEscape = $0 }
+                Toggle("Ctrl-空格发送给 Linux", isOn: $controlSpace).onChange(of: controlSpace) { prefs.overrideControlSpace = $0 }
+                Toggle("连接硬件键盘时隐藏扩展按键", isOn: $hideExtraKeys).onChange(of: hideExtraKeys) { prefs.hideExtraKeysWithExternalKeyboard = $0 }
+            } header: { Text("键盘") } footer: { Text("终端按键栏在屏幕上提供 Esc、Tab、Ctrl、Alt 与方向键。更改会应用于已打开的终端。") }
         }
-        .navigationTitle("Terminal & Keyboard")
+        .navigationTitle("终端与键盘")
         .onAppear {
             fontSize = prefs.fontSize.doubleValue; cursor = prefs.cursorStyle.rawValue; blink = prefs.blinkCursor; scheme = prefs.colorScheme.rawValue
             capsLock = prefs.capsLockMapping.rawValue; optionEscape = prefs.optionMapping == OptionMapEsc; backtickEscape = prefs.backtickMapEscape
@@ -2751,20 +2751,20 @@ private struct AudioSettingsView: View {
     var body: some View {
         List {
             Section {
-                Toggle("Linux Sound", isOn: $enabled)
-            } footer: { Text("Plays sound from Linux programs (browsers, media players, games) through the iPhone, mixed with other apps. Applies to the next desktop or app session. Sound stops while LinuxRunner is in the background.") }
-            Section("Current Session") {
-                valueRow("Status", value: audio["state"] as? String ?? "No running session")
+                Toggle("Linux 声音", isOn: $enabled)
+            } footer: { Text("通过 iPhone 播放 Linux 程序（浏览器、媒体播放器、游戏）的声音，与其他应用混音。适用于下一个桌面或应用会话。LinuxRunner 在后台时声音停止。") }
+            Section("当前会话") {
+                valueRow("状态", value: audio["state"] as? String ?? "没有运行中的会话")
                 if let played = audio["played_ms"] as? Int, played > 0 {
                     valueRow("Played", value: String(format: "%.1f s", Double(played) / 1000))
-                    valueRow("Dropped to keep latency low", value: String(format: "%.1f s", Double(audio["dropped_ms"] as? Int ?? 0) / 1000))
+                    valueRow("已禁用以降低延迟", value: String(format: "%.1f s", Double(audio["dropped_ms"] as? Int ?? 0) / 1000))
                     valueRow("Underruns", value: "\(audio["underruns"] as? Int ?? 0)")
                 }
                 if let error = audio["last_error"] as? String, !error.isEmpty { Text(error).font(.footnote).foregroundStyle(.orange) }
             }
-            Section("Microphone") { Text("Not available yet: Linux programs cannot record from the iPhone microphone in this version.").font(.footnote).foregroundStyle(.secondary) }
+            Section("麦克风") { Text("尚不可用：此版本中 Linux 程序无法使用 iPhone 麦克风录音。").font(.footnote).foregroundStyle(.secondary) }
         }
-        .navigationTitle("Audio")
+        .navigationTitle("音频")
         .onAppear(perform: refresh).onReceive(timer) { _ in refresh() }
     }
     private func valueRow(_ title: String, value: String) -> some View { HStack { Text(title); Spacer(); Text(value).foregroundStyle(.secondary).multilineTextAlignment(.trailing) } }
@@ -2781,11 +2781,11 @@ private struct SharedFoldersView: View {
     var body: some View {
         List {
             Section {
-                Button { picking = true } label: { Label("Add Folder…", systemImage: "folder.badge.plus") }.disabled(!LRRuntimeBridge.isRunning())
-                if !LRRuntimeBridge.isRunning() { Text("Start the Linux runtime to add folders.").font(.footnote).foregroundStyle(.secondary) }
-            } footer: { Text("Linux programs see each folder at the path shown, with read and write access where Files allows it. New files there belong to the default Linux user. Removing a folder here only removes the link; the files stay where they are.") }
-            Section("Shared Folders") {
-                if folders.isEmpty { Text("No folders shared yet.").foregroundStyle(.secondary) }
+                Button { picking = true } label: { Label("添加文件夹…", systemImage: "folder.badge.plus") }.disabled(!LRRuntimeBridge.isRunning())
+                if !LRRuntimeBridge.isRunning() { Text("请先启动 Linux 运行时再添加文件夹。").font(.footnote).foregroundStyle(.secondary) }
+            } footer: { Text("Linux 程序可在显示的路径访问每个文件夹，在「文件」允许范围内读写。其中新建文件归属默认 Linux 用户。此处移除文件夹仅移除链接，文件仍保留在原处。") }
+            Section("共享文件夹") {
+                if folders.isEmpty { Text("尚未共享任何文件夹。").foregroundStyle(.secondary) }
                 ForEach(folders, id: \.self) { folder in
                     VStack(alignment: .leading, spacing: 3) {
                         HStack { Image(systemName: folder["available"] == "yes" ? "folder.fill" : "exclamationmark.triangle.fill").foregroundStyle(folder["available"] == "yes" ? Color.accentColor : Color.orange); Text(folder["displayName"] ?? folder["name"] ?? "") }
@@ -2796,12 +2796,12 @@ private struct SharedFoldersView: View {
                             let name = folder["name"] ?? ""; checking = name
                             LRRuntimeBridge.checkSharedFolder(name) { summary in checks[name] = summary; checking = nil }
                         }.font(.caption).buttonStyle(.borderless).disabled(checking != nil || !LRRuntimeBridge.isRunning())
-                    }.swipeActions { Button("Remove", role: .destructive) { pendingRemoval = folder } }
+                    }.swipeActions { Button("移除", role: .destructive) { pendingRemoval = folder } }
                 }
             }
             if let message { Section { Text(message).font(.footnote) } }
         }
-        .navigationTitle("Shared Folders")
+        .navigationTitle("共享文件夹")
         .onAppear { folders = LRRuntimeBridge.sharedFolders() }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder], allowsMultipleSelection: false) { result in
             switch result {
@@ -2812,9 +2812,9 @@ private struct SharedFoldersView: View {
             case .failure(let error): message = error.localizedDescription
             }
         }
-        .alert("Remove Shared Folder?", isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } })) {
-            Button("Cancel", role: .cancel) { pendingRemoval = nil }
-            Button("Remove", role: .destructive) { if let name = pendingRemoval?["name"] { LRRuntimeBridge.removeSharedFolder(name) }; pendingRemoval = nil; folders = LRRuntimeBridge.sharedFolders() }
+        .alert("移除共享文件夹？", isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } })) {
+            Button("取消", role: .cancel) { pendingRemoval = nil }
+            Button("移除", role: .destructive) { if let name = pendingRemoval?["name"] { LRRuntimeBridge.removeSharedFolder(name) }; pendingRemoval = nil; folders = LRRuntimeBridge.sharedFolders() }
         } message: { Text("Linux programs lose access to \(pendingRemoval?["mountPoint"] ?? "this folder"). The files themselves are not deleted.") }
     }
 }
@@ -2844,7 +2844,7 @@ private struct DesktopEnvironmentView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 hero
-                Text("Available on \(DesktopCatalog.distributionName(distro))".uppercased())
+                Text("适用于 \(DesktopCatalog.distributionName(distro))".uppercased())
                     .font(.caption.weight(.semibold)).foregroundColor(.secondary).padding(.horizontal, 4)
                 VStack(spacing: 10) {
                     ForEach(options) { option in
@@ -2868,17 +2868,17 @@ private struct DesktopEnvironmentView: View {
                 }
                 Text(LRRuntimeBridge.isRunning()
                      ? "Applies to the next desktop start; stop a running desktop first to switch. Desktops install from \(DesktopCatalog.distributionName(distro))'s own packages (network needed once). The LinuxRunner Desktop always stays installed as the fallback."
-                     : "Start Linux to install a desktop. Installed desktops can be selected now and apply to the next desktop start.")
+                     : "启动 Linux 以安装桌面。已安装的桌面现在即可选择，将在下次启动桌面时生效")
                     .font(.footnote).foregroundColor(.secondary).padding(.horizontal, 4)
             }
             .padding(16)
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
-        .navigationTitle("Desktop Environment")
+        .navigationTitle("桌面环境")
         .onAppear(perform: refresh)
         .confirmationDialog(pendingInstall.map { "Install \($0.title)?" } ?? "", isPresented: Binding(get: { pendingInstall != nil }, set: { if !$0 { pendingInstall = nil } }), titleVisibility: .visible) {
-            if let option = pendingInstall { Button("Install \(option.title)") { install(option) } }
-            Button("Cancel", role: .cancel) { pendingInstall = nil }
+            if let option = pendingInstall { Button("安装 \(option.title)") { install(option) } }
+            Button("取消", role: .cancel) { pendingInstall = nil }
         } message: { Text("Downloads \(pendingInstall?.title ?? "the desktop") from \(DesktopCatalog.distributionName(distro))'s packages and selects it for the next desktop start.") }
     }
 
@@ -2886,7 +2886,7 @@ private struct DesktopEnvironmentView: View {
         HStack(spacing: 16) {
             DesktopBadge(desktopID: current.id, size: 64)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Open Desktop starts").font(.caption.weight(.semibold)).foregroundColor(.secondary)
+                Text("「打开桌面」将启动").font(.caption.weight(.semibold)).foregroundColor(.secondary)
                 Text(display(current).title).font(.title3.weight(.bold)).foregroundColor(.primary)
                 HStack(spacing: 6) {
                     DistroBadge(distributionID: distro, size: 18)
@@ -2905,11 +2905,11 @@ private struct DesktopEnvironmentView: View {
 
     private var hyprlandEffectsCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Hyprland effects").font(.subheadline.weight(.semibold))
-            Picker("Effects", selection: $hyprlandEffects) {
-                Text("Performance").tag("performance"); Text("Balanced").tag("balanced"); Text("Visual").tag("visual")
+            Text("Hyprland 特效").font(.subheadline.weight(.semibold))
+            Picker("特效", selection: $hyprlandEffects) {
+                Text("性能").tag("performance"); Text("均衡").tag("balanced"); Text("视觉").tag("visual")
             }.pickerStyle(.segmented)
-            Text("Applies next session. Performance turns effects off; Balanced adds light shadows and animations; Visual adds blur. Software rendering always turns effects off. Your other Hyprland settings are kept.")
+            Text("下次会话生效。「性能」关闭特效；「均衡」加入轻微阴影与动画；「视觉」加入模糊效果。软件渲染始终关闭特效。其他 Hyprland 设置会保留。")
                 .font(.caption).foregroundColor(.secondary)
         }
         .padding(14)
@@ -2920,15 +2920,15 @@ private struct DesktopEnvironmentView: View {
     private func display(_ option: DesktopOption) -> DesktopOption {
         switch (option.id, distro) {
         case ("linuxrunner", "arch"):
-            return DesktopOption(id: option.id, title: option.title, detail: "Openbox with the LXQt panel and PCManFM-Qt. Fastest start and lowest memory use.", experimental: false, lightweight: true)
+            return DesktopOption(id: option.id, title: option.title, detail: "Openbox 搭配 LXQt 面板与 PCManFM-Qt，启动最快、内存占用最低", experimental: false, lightweight: true)
         case ("xfce", "kali"):
-            return DesktopOption(id: option.id, title: "Kali Desktop (Xfce)", detail: "Kali's own desktop (kali-desktop-xfce) with the Kali menu, themes and wallpaper.", experimental: false, lightweight: false)
+            return DesktopOption(id: option.id, title: "Kali 桌面（Xfce）", detail: "Kali 自带桌面（kali-desktop-xfce），含 Kali 菜单、主题与壁纸", experimental: false, lightweight: false)
         case ("gnome", "ubuntu") where LRRuntimeBridge.activeFlavor() == "zorin":
-            return DesktopOption(id: option.id, title: "Zorin Desktop", detail: "Zorin OS's own desktop: GNOME Shell with the Zorin menu, taskbar, desktop icons, tiling and Zorin themes. Requires a regular user and substantial memory.", experimental: true, lightweight: false)
+            return DesktopOption(id: option.id, title: "Zorin 桌面", detail: "Zorin OS 自带桌面：GNOME Shell 搭配 Zorin 菜单、任务栏、桌面图标、平铺与 Zorin 主题，需要普通用户与较大内存", experimental: true, lightweight: false)
         case ("xfce", _):
-            return DesktopOption(id: option.id, title: option.title, detail: "The Xfce desktop from your distribution: panel, Whisker-style menu, Thunar file manager and settings. Light and familiar.", experimental: false, lightweight: true)
+            return DesktopOption(id: option.id, title: option.title, detail: "来自你所用发行版的 Xfce 桌面：面板、Whisker 风格菜单、Thunar 文件管理器与设置，轻量且熟悉", experimental: false, lightweight: true)
         case ("plasma", "arch"), ("plasma", "fedora"):
-            return DesktopOption(id: option.id, title: option.title, detail: "KDE Plasma Wayland: KWin, Plasma panel, Dolphin, Konsole and System Settings. Needs a regular Linux user and the most memory.", experimental: true, lightweight: false)
+            return DesktopOption(id: option.id, title: option.title, detail: "KDE Plasma Wayland：KWin、Plasma 面板、Dolphin、Konsole 与系统设置，需要普通 Linux 用户且内存占用最高", experimental: true, lightweight: false)
         default: return option
         }
     }

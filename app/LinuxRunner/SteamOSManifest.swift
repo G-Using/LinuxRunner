@@ -32,7 +32,7 @@ struct SteamOSManifest: Decodable {
     var supportsDirectInstall: Bool { source != nil && packages != nil }
 
     static func decode(_ data: Data) throws -> Self {
-        guard data.count <= 65536 else { throw SteamOSInstallError.failure("SteamOS image manifest is too large.") }
+        guard data.count <= 65536 else { throw SteamOSInstallError.failure("SteamOS 镜像清单过大") }
         let manifest = try JSONDecoder().decode(Self.self, from: data)
         guard manifest.schema == 1, manifest.architecture == "arm64", manifest.version == "0.3.0",
               manifest.sourceImageSHA256 == sourcePin,
@@ -41,20 +41,20 @@ struct SteamOSManifest: Decodable {
               manifest.archiveBytes > 0, manifest.archiveBytes <= 6 * 1024 * 1024 * 1024,
               manifest.installedBytes > 0, manifest.installedBytes <= 16 * 1024 * 1024 * 1024,
               manifest.entries > 0, manifest.entries <= 500000 else {
-            throw SteamOSInstallError.failure("This app does not contain a supported prepared SteamOS image manifest.")
+            throw SteamOSInstallError.failure("此 App 不包含受支持的已备好 SteamOS 镜像清单")
         }
         let hex = { (value: String) in value.count == 64 && value.allSatisfy({ "0123456789abcdef".contains($0) }) }
         if let source = manifest.source {
             guard source.url.scheme == "https", source.url.host == "steamdeck-images.steamos.cloud", source.sha256 == sourcePin,
                   source.bytes > 0, source.bytes <= 8 * 1024 * 1024 * 1024, source.partition == "rootfs-A",
                   source.partitionBytes > 0, source.partitionBytes <= 16 * 1024 * 1024 * 1024 else {
-                throw SteamOSInstallError.failure("This app's SteamOS source entry is not supported.")
+                throw SteamOSInstallError.failure("不支持此 App 的 SteamOS 来源条目")
             }
         }
         if let packages = manifest.packages {
             guard packages.count <= 8, packages.allSatisfy({ $0.url.scheme == "https" && $0.url.host == "fl.us.mirror.archlinuxarm.org" &&
                     hex($0.sha256) && $0.bytes > 0 && $0.bytes <= 64 * 1024 * 1024 && !$0.name.contains("/") && $0.url.lastPathComponent == $0.name }) else {
-                throw SteamOSInstallError.failure("This app's SteamOS package list is not supported.")
+                throw SteamOSInstallError.failure("不支持此 App 的 SteamOS 软件包列表")
             }
         }
         return manifest
@@ -62,7 +62,7 @@ struct SteamOSManifest: Decodable {
 
     static func load() throws -> Self {
         guard let bundle = Bundle.main.url(forResource: "SteamOSSupport", withExtension: "bundle") else {
-            throw SteamOSInstallError.failure("The prepared SteamOS image manifest is missing from this app.")
+            throw SteamOSInstallError.failure("此 App 缺少已备好的 SteamOS 镜像清单")
         }
         return try decode(Data(contentsOf: bundle.appendingPathComponent("manifest.json")))
     }

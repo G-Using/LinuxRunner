@@ -64,7 +64,7 @@ struct LinuxEnvironment: Codable, Identifiable {
     var runtimeConfiguration = ["backend": "asbestos", "jit": "false"]
     var applications = [
         LinuxApplication(name: "Shell", command: "/bin/sh"),
-        LinuxApplication(name: "System information", command: "/bin/uname", arguments: ["-a"])
+        LinuxApplication(name: "系统信息", command: "/bin/uname", arguments: ["-a"])
     ]
     // State and storage are measured at runtime, never restored as Running.
 }

@@ -31,7 +31,7 @@ private enum JITHelperWork {
     static func retryingMountedImage<T>(_ pairing: URL, _ configuration: StikJIT.Configuration, _ operation: () throws -> T) throws -> T {
         do { return try operation() } catch {
             let text = error.localizedDescription.lowercased()
-            guard text.contains("cryptex already exists"), (try? StikJIT.isDDIMounted(pairingFile: pairing, configuration: configuration)) == true else { throw error }
+            guard text.contains("加密卷已存在"), (try? StikJIT.isDDIMounted(pairingFile: pairing, configuration: configuration)) == true else { throw error }
             return try operation()
         }
     }
@@ -47,9 +47,9 @@ private enum JITHelperWork {
             try files.createDirectory(at: root, withIntermediateDirectories: true)
             if operation == "reset" {
                 try StikJIT.resetCachedDDI(at: paths)
-                return response(true, "Developer Disk Image cache cleared.")
+                return response(true, "开发者磁盘镜像缓存已清除")
             }
-            guard let pairing = info["lr-jit-pairing"] as? Data, !pairing.isEmpty else { return response(false, "No pairing file was provided.") }
+            guard let pairing = info["lr-jit-pairing"] as? Data, !pairing.isEmpty else { return response(false, "未提供配对文件") }
             // The pairing file exists on disk only for this request.
             let pairingURL = root.appendingPathComponent("pairing-\(UUID().uuidString).plist")
             try pairing.write(to: pairingURL, options: [.atomic, .completeFileProtection])
@@ -61,10 +61,10 @@ private enum JITHelperWork {
                 case .ready: return response(true, "iOS is reachable through LocalDevVPN and the Developer Disk Image is mounted.")
                 case .unreachable(let reason): return response(false, reason)
                 case .preparationFailed(let reason): return response(false, reason)
-                @unknown default: return response(false, "StikJIT returned an unknown state.")
+                @unknown default: return response(false, "StikJIT 返回了未知状态")
                 }
             case "enable":
-                guard let pid = (info["lr-jit-pid"] as? NSNumber)?.int32Value, pid > 0 else { return response(false, "No LinuxRunner process was given.") }
+                guard let pid = (info["lr-jit-pid"] as? NSNumber)?.int32Value, pid > 0 else { return response(false, "未指定 LinuxRunner 进程") }
                 // StikJIT chooses the method for this device: attach and detach
                 // (classic), or universal.js on TXM devices, which stays
                 // attached and answers LinuxRunner's region requests.
@@ -73,9 +73,9 @@ private enum JITHelperWork {
                                           preparationProgress: { stage in NSLog("[LRJIT] prepare %@", String(describing: stage)) },
                                           progress: { NSLog("[LRJIT] %@", $0) })
                 }
-                return response(true, "The debugger attached to LinuxRunner and detached cleanly.")
+                return response(true, "调试器已附加到 LinuxRunner 并正常断开")
             default:
-                return response(false, "Unknown request.")
+                return response(false, "未知请求。")
             }
         } catch {
             return response(false, error.localizedDescription)

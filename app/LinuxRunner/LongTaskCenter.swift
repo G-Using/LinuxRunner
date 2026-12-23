@@ -156,15 +156,15 @@ import BackgroundTasks
                             self.entries[i].state = .pausedByIOS
                             LRRuntimeBridge.logCategory("BACKGROUND", event: "iOS expired continued processing title=\(self.entries[i].title)")
                             if UIApplication.shared.applicationState != .active {
-                                self.notify(title: self.entries[i].title, body: "iOS paused this task. Open LinuxRunner to continue.", success: false)
+                                self.notify(title: self.entries[i].title, body: "iOS 暂停了此任务，请打开 LinuxRunner 继续", success: false)
                             }
                         }
                     }
                 }
             }
         }
-        guard registered else { LRRuntimeBridge.logCategory("BACKGROUND", event: "continued processing unavailable: identifier not permitted"); return }
-        let request = BGContinuedProcessingTaskRequest(identifier: identifier, title: title, subtitle: detail.isEmpty ? "Linux task in progress" : detail)
+        guard registered else { LRRuntimeBridge.logCategory("BACKGROUND", event: "无法继续处理：未允许该标识符"); return }
+        let request = BGContinuedProcessingTaskRequest(identifier: identifier, title: title, subtitle: detail.isEmpty ? "Linux 任务进行中" : detail)
         request.strategy = .fail     // now or not at all; the assertion still applies
         do { try BGTaskScheduler.shared.submit(request) }
         catch { LRRuntimeBridge.logCategory("BACKGROUND", event: "continued processing not granted: \(error.localizedDescription)") }
@@ -180,7 +180,7 @@ import BackgroundTasks
     private func notify(title: String, body: String, success: Bool) {
         guard Self.notificationsEnabled else { return }
         let content = UNMutableNotificationContent()
-        content.title = success ? title : title + " needs attention"
+        content.title = success ? title : title + "需要注意"
         content.body = body
         content.sound = .default
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
@@ -286,7 +286,7 @@ struct InstallScreensaverView: View {
                 Text(task?.title ?? "Working").font(.footnote.weight(.semibold))
                 if let fraction = task?.fraction { Text("\(Int(fraction * 100))%").font(.system(.title3, design: .rounded).monospacedDigit()) }
                 if let detail = task?.detail, !detail.isEmpty { Text(detail).font(.caption2).lineLimit(1) }
-                Text("Touch to return").font(.caption2).opacity(0.6)
+                Text("轻触返回").font(.caption2).opacity(0.6)
             }
             .foregroundColor(Color(white: 0.42))
             .multilineTextAlignment(.center)
@@ -302,7 +302,7 @@ struct InstallScreensaverView: View {
         .contentShape(Rectangle())
         .onTapGesture { wake() }
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Double-tap to return to LinuxRunner")
+        .accessibilityHint("双击返回 LinuxRunner")
         .statusBarHidden(true)
     }
 }
@@ -321,7 +321,7 @@ struct InstallScreensaverView: View {
 @objc(LRBackgroundRunner) @MainActor final class BackgroundRunner: NSObject, ObservableObject, CLLocationManagerDelegate {
     @objc static let shared = BackgroundRunner()
     static let defaultsKey = "LinuxRunner.keepRunningInBackground"
-    @Published private(set) var status = "Off"
+    @Published private(set) var status = "关闭"
     private let manager = CLLocationManager()
 
     private override init() {
@@ -350,16 +350,16 @@ struct InstallScreensaverView: View {
             manager.allowsBackgroundLocationUpdates = true
             manager.showsBackgroundLocationIndicator = true
             manager.startUpdatingLocation()
-            status = "On: Linux keeps running when you leave LinuxRunner"
-            LRRuntimeBridge.logCategory("BACKGROUND", event: "keep-running session started (coarse location, indicator shown)")
+            status = "已开启：离开 LinuxRunner 后 Linux 仍继续运行"
+            LRRuntimeBridge.logCategory("BACKGROUND", event: "保活会话已启动（粗略定位，会显示指示）")
         }
     }
 
     private func stop() {
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
-        status = "Off"
-        LRRuntimeBridge.logCategory("BACKGROUND", event: "keep-running session stopped")
+        status = "关闭"
+        LRRuntimeBridge.logCategory("BACKGROUND", event: "保活会话已停止")
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {

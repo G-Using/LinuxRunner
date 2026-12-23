@@ -170,8 +170,8 @@ enum StoreOperationState: Equatable { case idle, running(String), failed(String)
         let hits = plan.filter { $0.action == "remove" && core.contains($0.package) }.map(\.package)
         if !hits.isEmpty { return "This would remove core system packages (\(hits.prefix(4).joined(separator: ", "))). LinuxRunner will not do that from the App Store; use the terminal if you really mean it." }
         let lower = text.lowercased()
-        if lower.contains("essential packages will be removed") || lower.contains("protected packages") || lower.contains("is protected") {
-            return "The package manager marks this change as removing essential or protected system packages. It was not applied."
+        if lower.contains("将移除 essential 核心软件包") || lower.contains("受保护软件包") || lower.contains("is protected") {
+            return "包管理器将此次变更标记为移除 essential 或受保护的系统软件包，因此未执行"
         }
         return nil
     }
@@ -193,7 +193,7 @@ enum StoreOperationState: Equatable { case idle, running(String), failed(String)
         }
     }
     static func failure(_ code: String, _ log: String) -> String {
-        let lines = log.components(separatedBy: .newlines).filter { $0.hasPrefix("E:") || $0.hasPrefix("error:") || $0.hasPrefix("Error") || $0.contains("No match") || $0.contains("Unable to locate") || $0.contains("PACKAGE_LOCK") || $0.contains("conflict") }
+        let lines = log.components(separatedBy: .newlines).filter { $0.hasPrefix("E:") || $0.hasPrefix("error:") || $0.hasPrefix("Error") || $0.contains("No match") || $0.contains("无法定位") || $0.contains("PACKAGE_LOCK") || $0.contains("conflict") }
         let reason = lines.suffix(3).joined(separator: "\n")
         return "The package manager reported an error (exit \(code))." + (reason.isEmpty ? "" : "\n" + reason)
     }
@@ -215,7 +215,7 @@ struct AppStoreView: View {
     var body: some View {
         Group {
             if !LRRuntimeBridge.isRunning() || environment == nil {
-                StoreEmpty(icon: "power", title: "Linux is not running", detail: "Start the Linux runtime on the Home screen to browse and install apps.")
+                StoreEmpty(icon: "power", title: "Linux is not running", detail: "请在「首页」启动 Linux 运行环境后再浏览和安装应用")
             } else {
                 List {
                     Section { header }
@@ -226,8 +226,8 @@ struct AppStoreView: View {
                 }.listStyle(.insetGrouped)
             }
         }
-        .navigationTitle("App Store")
-        .searchable(text: $query, prompt: "Search \(model.packageManager) packages")
+        .navigationTitle("应用商店")
+        .searchable(text: $query, prompt: "搜索 \(model.packageManager) 个软件包")
         .onSubmit(of: .search) { if section != 1 { model.search(query.trimmingCharacters(in: .whitespaces)) } }
         .onChange(of: query) { text in
             // Debounced: search the repositories 0.6 s after typing stops.
@@ -240,8 +240,8 @@ struct AppStoreView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Menu {
-                    Button { model.refreshRepositories() } label: { Label("Refresh Repositories", systemImage: "arrow.clockwise") }
-                    if let environment { Button { showAdvanced = true } label: { Label("Repair Center & Advanced", systemImage: "wrench.and.screwdriver") }.disabled(model.busy)
+                    Button { model.refreshRepositories() } label: { Label("刷新软件源", systemImage: "arrow.clockwise") }
+                    if let environment { Button { showAdvanced = true } label: { Label("修复中心与高级选项", systemImage: "wrench.and.screwdriver") }.disabled(model.busy)
                         .background(NavigationLink(destination: PackageView(environment: environment, manager: manager, run: run), isActive: $showAdvanced) { EmptyView() }.hidden()) }
                 } label: { Image(systemName: "ellipsis.circle") }.disabled(model.busy && !showAdvanced)
             }
@@ -262,7 +262,7 @@ struct AppStoreView: View {
                     Text("\(model.packageManager) · \(environment?.distribution ?? "") repositories").font(.caption).foregroundColor(.secondary)
                 }
             }
-            Picker("Section", selection: $section) { Text("Discover").tag(0); Text("Installed").tag(1); Text("Updates").tag(2) }
+            Picker("分组", selection: $section) { Text("发现").tag(0); Text("已安装").tag(1); Text("更新").tag(2) }
                 .pickerStyle(.segmented)
                 .onChange(of: section) { if $0 == 2 && model.updatesText.isEmpty { model.loadUpdates() } }
         }.padding(.vertical, 4)
@@ -272,7 +272,7 @@ struct AppStoreView: View {
         switch category { case "Media": return "Multimedia"; case "Accessories", "System": return "Utilities"; default: return category }
     }
     private var categories: [String] {
-        let order = ["Internet", "Graphics", "Multimedia", "Development", "Utilities", "Office", "Network", "Embedded", "Security"]
+        let order = ["Internet", "图形", "Multimedia", "Development", "Utilities", "Office", "网络", "Embedded", "Security"]
         let present = Set(model.catalog.map { Self.section($0.category) })
         return order.filter(present.contains) + present.subtracting(order).sorted()
     }
@@ -285,13 +285,13 @@ struct AppStoreView: View {
             Section {
                 if model.busy { HStack { ProgressView(); Text(model.stage).foregroundColor(.secondary) } }
                 else {
-                    Text("No catalog apps found in this distribution's package lists. If the repositories were never refreshed, refresh them first.").font(.callout).foregroundColor(.secondary)
-                    Button { model.refreshRepositories() } label: { Label("Refresh Repositories", systemImage: "arrow.clockwise") }
+                    Text("在此发行版的软件包列表中未找到目录应用。若从未刷新软件源，请先刷新。").font(.callout).foregroundColor(.secondary)
+                    Button { model.refreshRepositories() } label: { Label("刷新软件源", systemImage: "arrow.clockwise") }
                 }
             }
         }
         if !featured.isEmpty {
-            Section("Featured") {
+            Section("精选") {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 14) {
                         ForEach(featured) { item in
@@ -299,7 +299,7 @@ struct AppStoreView: View {
                                 VStack(alignment: .leading, spacing: 8) {
                                     StoreIcon(image: icon(item).image, symbol: icon(item).symbol, tint: icon(item).tint, size: 56)
                                     Text(item.name).font(.subheadline.weight(.semibold)).foregroundColor(.primary).lineLimit(1)
-                                    Text(item.installed ? "Installed" : item.version).font(.caption2).foregroundColor(.secondary).lineLimit(1)
+                                    Text(item.installed ? "已安装" : item.version).font(.caption2).foregroundColor(.secondary).lineLimit(1)
                                 }.frame(width: 96, alignment: .leading)
                             }.buttonStyle(.plain)
                         }
@@ -319,7 +319,7 @@ struct AppStoreView: View {
         }
     }
     @ViewBuilder private var searchSection: some View {
-        Section("Results for “\(query)”") {
+        Section("“\(query)”的搜索结果") {
             if model.searchResults.isEmpty {
                 Text(model.busy ? model.stage : "Press Search to look up “\(query)” in \(model.packageManager).").foregroundColor(.secondary)
             }
@@ -329,19 +329,19 @@ struct AppStoreView: View {
         }
     }
     @ViewBuilder private var installedSection: some View {
-        Section("Apps") {
-            if manager.graphical.isEmpty { Text(manager.discovering ? "Looking for apps…" : "No graphical apps with desktop entries yet.").foregroundColor(.secondary) }
+        Section("应用") {
+            if manager.graphical.isEmpty { Text(manager.discovering ? "正在查找应用…" : "暂时没有带桌面条目的图形应用").foregroundColor(.secondary) }
             ForEach(manager.graphical.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }) { app in
                 HStack(spacing: 12) {
                     StoreIcon(image: manager.applicationIcons[app.launchKey], symbol: "app.fill", tint: .blue)
                     VStack(alignment: .leading) { Text(app.name).font(.body.weight(.medium)); if let comment = app.comment { Text(comment).font(.caption).foregroundColor(.secondary).lineLimit(1) } }
                     Spacer()
-                    Button("Open") { run(app) }.buttonStyle(.bordered).buttonBorderShape(.capsule)
+                    Button("打开") { run(app) }.buttonStyle(.bordered).buttonBorderShape(.capsule)
                 }
             }
         }
         let filtered = query.isEmpty ? model.installed : model.installed.filter { $0.name.localizedCaseInsensitiveContains(query) }
-        Section("All Packages (\(filtered.count))") {
+        Section("全部软件包（\(filtered.count)）") {
             ForEach(filtered.prefix(2000)) { record in
                 Button { selected = catalogEntry(StoreItem(record: record)) } label: {
                     VStack(alignment: .leading, spacing: 2) { Text(record.name).font(.callout); Text(record.version).font(.caption2).foregroundColor(.secondary) }
@@ -350,12 +350,12 @@ struct AppStoreView: View {
         }
     }
     @ViewBuilder private var updatesSection: some View {
-        Section("Available Updates") {
-            if model.updatesText.isEmpty { Text(model.busy ? model.stage : "No update information yet.").foregroundColor(.secondary) }
+        Section("可用更新") {
+            if model.updatesText.isEmpty { Text(model.busy ? model.stage : "暂无更新信息").foregroundColor(.secondary) }
             else { Text(model.updatesText).font(.system(.caption, design: .monospaced)).textSelection(.enabled) }
-            Button { model.refreshRepositories(); model.loadUpdates() } label: { Label("Refresh and Check Again", systemImage: "arrow.clockwise") }.disabled(model.busy)
+            Button { model.refreshRepositories(); model.loadUpdates() } label: { Label("刷新并重新检查", systemImage: "arrow.clockwise") }.disabled(model.busy)
         }
-        Section { Text("Open a package from Installed or search to update it. Arch updates the whole system together, as rolling releases require.").font(.footnote).foregroundColor(.secondary) }
+        Section { Text("在「已安装」或搜索中打开软件包进行更新。Arch 为滚动发行版，需整体更新系统。").font(.footnote).foregroundColor(.secondary) }
     }
     private func catalogEntry(_ item: StoreItem) -> StoreItem {
         guard let known = model.catalog.first(where: { $0.package == item.package }) else {
@@ -373,9 +373,9 @@ struct AppStoreView: View {
     }
     private func icon(_ item: StoreItem) -> StoreIconSpec {
         if let app = launchable(item), let image = manager.applicationIcons[app.launchKey] { return StoreIconSpec(image: image, symbol: "", tint: .blue) }
-        let map: [String: (String, Color)] = ["Internet": ("globe", .blue), "Graphics": ("paintpalette.fill", .pink), "Office": ("doc.richtext.fill", .orange),
+        let map: [String: (String, Color)] = ["Internet": ("globe", .blue), "图形": ("paintpalette.fill", .pink), "Office": ("doc.richtext.fill", .orange),
             "Media": ("play.rectangle.fill", .red), "Development": ("chevron.left.forwardslash.chevron.right", .indigo), "Accessories": ("wrench.adjustable.fill", .teal),
-            "System": ("gauge.with.dots.needle.67percent", .gray), "Network": ("network", .green), "Embedded": ("cpu.fill", .mint), "Security": ("lock.shield.fill", .purple)]
+            "跟随系统": ("gauge.with.dots.needle.67percent", .gray), "网络": ("network", .green), "Embedded": ("cpu.fill", .mint), "Security": ("lock.shield.fill", .purple)]
         let entry = map[item.category] ?? (item.graphical ? "macwindow" : "shippingbox.fill", .gray)
         return StoreIconSpec(image: nil, symbol: entry.0, tint: entry.1)
     }
@@ -410,7 +410,7 @@ private struct StoreRow: View {
                 Text(item.summary.isEmpty ? item.package : item.summary).font(.caption).foregroundColor(.secondary).lineLimit(2)
             }
             Spacer(minLength: 8)
-            Text(item.installed ? "Installed" : "Get").font(.caption.weight(.bold))
+            Text(item.installed ? "已安装" : "Get").font(.caption.weight(.bold))
                 .padding(.horizontal, 12).padding(.vertical, 5)
                 .background(Capsule().fill(item.installed ? Color(.tertiarySystemFill) : Color.accentColor.opacity(0.15)))
                 .foregroundColor(item.installed ? .secondary : .accentColor)
@@ -474,7 +474,7 @@ struct StoreDetailView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(item.name).font(.title2.weight(.bold))
                             Text(item.package).font(.subheadline).foregroundColor(.secondary)
-                            Text(item.graphical ? "Graphical app" : "Command-line package").font(.caption).foregroundColor(.secondary)
+                            Text(item.graphical ? "图形应用" : "命令行软件包").font(.caption).foregroundColor(.secondary)
                         }
                     }.padding(.vertical, 6)
                     actions
@@ -484,30 +484,30 @@ struct StoreDetailView: View {
                 Section("Information") {
                     row("Version", item.version.isEmpty ? "—" : item.version)
                     row("Architecture", item.architecture.isEmpty ? "—" : item.architecture)
-                    row("Status", installedNow ? "Installed" : "Not installed")
+                    row("状态", installedNow ? "已安装" : "未安装")
                     row("Source", "\(model.packageManager) · configured repositories")
-                    row("Distribution", (try? EnvironmentCatalog.read(LRRuntimeBridge.catalogURL()))?.environments.first(where: { $0.rootfsName == LRRuntimeBridge.activeRootName() })?.name ?? (LRRuntimeBridge.activeDistributionID() ?? "Linux"))
+                    row("发行版", (try? EnvironmentCatalog.read(LRRuntimeBridge.catalogURL()))?.environments.first(where: { $0.rootfsName == LRRuntimeBridge.activeRootName() })?.name ?? (LRRuntimeBridge.activeDistributionID() ?? "Linux"))
                     if !item.summary.isEmpty { Text(item.summary).font(.callout) }
                 }
-                Section("Package Details") {
-                    if model.details.isEmpty { HStack { ProgressView(); Text("Reading package information").foregroundColor(.secondary) } }
+                Section("软件包详情") {
+                    if model.details.isEmpty { HStack { ProgressView(); Text("正在读取软件包信息").foregroundColor(.secondary) } }
                     else { Text(model.details).font(.system(.caption2, design: .monospaced)).textSelection(.enabled) }
                 }
             }
             .listStyle(.insetGrouped)
             .navigationTitle(item.name).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
             .onAppear { model.loadDetails(item.package) }
         }
     }
     @ViewBuilder private var actions: some View {
         HStack(spacing: 10) {
             if installedNow {
-                if let launch { Button { dismiss(); run(launch) } label: { Text("Open").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent) }
-                Button { review("upgrade") } label: { Text("Update").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
-                Button(role: .destructive) { review("remove") } label: { Text("Remove").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
+                if let launch { Button { dismiss(); run(launch) } label: { Text("打开").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent) }
+                Button { review("upgrade") } label: { Text("更新").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
+                Button(role: .destructive) { review("remove") } label: { Text("移除").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
             } else {
-                Button { review("install") } label: { Text("Install").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent)
+                Button { review("install") } label: { Text("安装").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent)
             }
         }.disabled(model.busy).controlSize(.large)
     }
@@ -518,7 +518,7 @@ struct StoreDetailView: View {
     @ViewBuilder private func planSection(_ kind: String) -> some View {
         Section {
             if case .running = model.state, applying == nil { HStack { ProgressView(); Text(model.stage).foregroundColor(.secondary) } }
-            else if planFailed { Text("The package manager could not plan this change.").foregroundColor(.orange); Text(model.planText.isEmpty ? model.log : model.planText).font(.system(.caption2, design: .monospaced)).textSelection(.enabled) }
+            else if planFailed { Text("包管理器无法规划此变更。").foregroundColor(.orange); Text(model.planText.isEmpty ? model.log : model.planText).font(.system(.caption2, design: .monospaced)).textSelection(.enabled) }
             else if applying == nil {
                 let removals = model.plan.filter { $0.action == "remove" }
                 let others = model.plan.filter { $0.action != "remove" }
@@ -537,21 +537,21 @@ struct StoreDetailView: View {
                         Text(kind == "remove" ? "Remove \(removals.count) Package\(removals.count == 1 ? "" : "s")" : kind == "upgrade" ? "Update" : "Install \(others.count) Package\(others.count == 1 ? "" : "s")").font(.body.weight(.semibold)).frame(maxWidth: .infinity)
                     }
                 }
-                Button("Cancel") { reviewing = nil }.frame(maxWidth: .infinity)
+                Button("取消") { reviewing = nil }.frame(maxWidth: .infinity)
             }
-        } header: { Text("Review Changes") } footer: {
+        } header: { Text("查看变更") } footer: {
             if applying == nil && !planFailed { Text("This is \(model.packageManager)'s own simulated transaction. Nothing has changed yet.") }
         }
     }
     @ViewBuilder private var progressSection: some View {
-        Section("Progress") {
+        Section("进度") {
             switch model.state {
             case .running: HStack { ProgressView(); Text(model.stage) }
             case .succeeded: Label(applying == "remove" ? "Removed" : applying == "upgrade" ? "Updated" : "Installed", systemImage: "checkmark.circle.fill").foregroundColor(.green)
             case .failed(let message): Label(message, systemImage: "xmark.octagon.fill").foregroundColor(.red)
             case .idle: EmptyView()
             }
-            DisclosureGroup("Package manager output", isExpanded: $showLog) {
+            DisclosureGroup("包管理器输出", isExpanded: $showLog) {
                 Text(model.log).font(.system(.caption2, design: .monospaced)).textSelection(.enabled)
             }
         }

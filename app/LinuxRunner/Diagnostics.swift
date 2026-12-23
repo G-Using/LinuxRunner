@@ -14,8 +14,8 @@ struct DiagnosticEvent: Codable {
 enum DiagnosticPrivacy {
     static func redact(_ input: String) -> String {
         // Fail closed for payloads whose meaning cannot be safely inferred.
-        if ["JavaScript result=", "bytes_hex=", "BROWSER_TEST:", "key_text=", "Authorization:", "Set-Cookie:", "Cookie:"].contains(where: input.localizedCaseInsensitiveContains) { return "[private payload omitted]" }
-        if input.contains("-----BEGIN") { return "[key material omitted]" }
+        if ["JavaScript result=", "bytes_hex=", "BROWSER_TEST:", "key_text=", "Authorization:", "Set-Cookie:", "Cookie:"].contains(where: input.localizedCaseInsensitiveContains) { return "[已省略私有负载]" }
+        if input.contains("-----BEGIN") { return "[已省略密钥材料]" }
         var result = input
         let patterns = [
             (#"(?i)(password|passwd|token|secret|api[_-]?key|cookie|authorization)"?\s*[:=]\s*(\"[^\"]*\"|'[^']*'|[^\s,;]+)"#, "$1=[REDACTED]"),

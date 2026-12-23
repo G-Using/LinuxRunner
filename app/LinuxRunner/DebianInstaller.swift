@@ -21,7 +21,7 @@ struct DebianManifest: Decodable {
     let installedBytes: Int64
     let packages: [DebianPackage]
     static func load() throws -> Self {
-        guard let bundle = Bundle.main.url(forResource: "DebianSupport", withExtension: "bundle") else { throw DebianInstallError.failure("Bundled authenticated Debian manifest is missing.") }
+        guard let bundle = Bundle.main.url(forResource: "DebianSupport", withExtension: "bundle") else { throw DebianInstallError.failure("缺少内置的已认证 Debian 清单") }
         let data = try Data(contentsOf: bundle.appendingPathComponent("manifest.json"))
         let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         let pin = try String(contentsOf: bundle.appendingPathComponent("manifest.sha256")).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -42,14 +42,14 @@ private final class InstallCancellation: @unchecked Sendable {
     func check() -> Bool { lock.lock(); defer { lock.unlock() }; return stopped }
 }
 @MainActor final class DebianInstaller: ObservableObject {
-    @Published var message = "Debian 13.7 ARM64 · authenticated official packages"
+    @Published var message = "Debian 13.7 ARM64 · 已认证官方软件包"
     @Published var fraction = 0.0 { didSet { if let longTask { LongTaskCenter.shared.update(longTask, detail: message, fraction: fraction) } } }
     private var longTask: String?
     private func trackLongTask(_ title: String) {
         if running { longTask = LongTaskCenter.shared.begin(title: title, detail: message, userStarted: true) }
         else if let token = longTask { longTask = nil; LongTaskCenter.shared.end(token, success: failure == nil, message: failure ?? message) }
     }
-    @Published var running = false { didSet { if running != oldValue { running ? LRRuntimeBridge.beginAwake("debian-install") : LRRuntimeBridge.endAwake("debian-install"); trackLongTask("Installing Debian") } } }
+    @Published var running = false { didSet { if running != oldValue { running ? LRRuntimeBridge.beginAwake("debian-install") : LRRuntimeBridge.endAwake("debian-install"); trackLongTask("正在安装 Debian") } } }
     @Published var failure: String?
     private var operation: Task<Void, Never>?
     private var cancellation = InstallCancellation()
@@ -105,14 +105,14 @@ private final class InstallCancellation: @unchecked Sendable {
                     }
                     paths.append(destination.path)
                 }
-                message = "Assembling verified Debian packages"
+                message = "正在组装已验证的 Debian 软件包"
                 let assemblySpace = try temporary.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage ?? 0
                 DiagnosticCenter.installer(2, message: "stage=assemble package_count=\(paths.count) output=\(archive.path) available_bytes=\(assemblySpace) cancelled=\(token.check())")
                 try await Task.detached(priority: .utility) {
                     try LRRuntimeBridge.assembleDebianPackages(paths, toArchive: archive, progress: { value in Task { @MainActor in self.fraction = 0.55 + value * 0.2 } }, cancel: { token.check() })
                 }.value
                 if token.check() { throw CancellationError() }
-                message = "Importing isolated Debian filesystem"
+                message = "正在导入隔离的 Debian 文件系统"
                 DiagnosticCenter.installer(2, message: "stage=fakefs_import root=\(root) output=\(archive.path) cancelled=\(token.check())")
                 let sha = try Self.sha256(archive)
                 try await Task.detached(priority: .utility) {
@@ -123,19 +123,19 @@ private final class InstallCancellation: @unchecked Sendable {
                 environment.distribution = "Debian GNU/Linux"; environment.distributionID = "debian"; environment.packageManager = "apt"
                 environment.rootfsVersion = manifest.version; environment.defaultShell = "/bin/bash"
                 environment.installationState = "Imported; package configuration runs on first boot"
-                environment.guiAvailability = "Not installed"; environment.desktopAvailability = "Not installed"
+                environment.guiAvailability = "未安装"; environment.desktopAvailability = "未安装"
                 completion(environment)
                 message = "Imported. Select Debian for the next launch; package configuration runs automatically."
                 fraction = 1
                 // Only authenticated, completed installer downloads are removed.
                 try? FileManager.default.removeItem(at: cache)
-                LRRuntimeBridge.logCategory("INSTALL", event: "Debian verified package import completed")
+                LRRuntimeBridge.logCategory("INSTALL", event: "Debian 已验证软件包导入完成")
             } catch {
-                failure = error is CancellationError || token.check() ? "Installation cancelled. Verified downloads are retained for retry." : error.localizedDescription
+                failure = error is CancellationError || token.check() ? "安装已取消，已验证的下载文件将保留以便重试" : error.localizedDescription
                 let ns = error as NSError
                 DiagnosticCenter.installer(0, message: "stage=installer_failure domain=\(ns.domain) code=\(ns.code) cancelled=\(token.check()) reason=\(failure ?? error.localizedDescription)")
                 DiagnosticCenter.flush()
-                LRRuntimeBridge.logCategory("INSTALL", event: failure ?? "Installation failed")
+                LRRuntimeBridge.logCategory("INSTALL", event: failure ?? "安装失败")
             }
         }
     }
@@ -159,13 +159,13 @@ struct DebianInstallerView: View {
     var body: some View {
         List {
             Text("Debian GNU/Linux 13.7 (trixie) · ARM64")
-            Text("Downloads official Debian packages from a bundled manifest authenticated against Debian's signed release and SHA-256 package index. Requires at least 1 GB free space. Alpine remains installed.").font(.footnote)
+            Text("从捆绑清单下载经 Debian 签名发布文件与 SHA-256 索引认证的官方 Debian 软件包。至少需要 1 GB 可用空间。Alpine 会保留。").font(.footnote)
             Text(installer.message)
-            if installer.running { ProgressView(value: installer.fraction); Button("Cancel Installation") { installer.cancel() } }
-            else { Button("Install Debian ARM64") { installer.install(completion: completion) } }
+            if installer.running { ProgressView(value: installer.fraction); Button("取消安装") { installer.cancel() } }
+            else { Button("安装 Debian ARM64") { installer.install(completion: completion) } }
             if let failure = installer.failure { Text(failure).foregroundColor(.red) }
-            NavigationLink("Export Installer Diagnostics", destination: DeveloperDiagnosticsView())
-            Text("Choose Export Full Diagnostic Bundle in diagnostics. It includes a bounded Debian installer log. DEBUG enables per-entry archive tracing.").font(.footnote)
-        }.navigationTitle("Install Debian")
+            NavigationLink("导出安装程序诊断", destination: DeveloperDiagnosticsView())
+            Text("在诊断中选择「导出完整诊断包」，其中包含有长度限制的 Debian 安装日志。DEBUG 可开启逐项归档跟踪。").font(.footnote)
+        }.navigationTitle("安装 Debian")
     }
 }

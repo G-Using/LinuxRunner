@@ -23,7 +23,7 @@ struct HomeStatus: View {
     var body: some View {
         Menu {
             if let open { Button { open() } label: { Label(phase == .stopped ? "Open Desktop" : "Show Desktop", systemImage: "desktopcomputer") } }
-            if let stop { Button(role: .destructive) { stop() } label: { Label("Stop Desktop", systemImage: "power") } }
+            if let stop { Button(role: .destructive) { stop() } label: { Label("停止桌面", systemImage: "power") } }
         } label: {
             HStack(spacing: 8) {
                 ZStack {
@@ -107,7 +107,7 @@ struct HomeTasks: View {
     var body: some View {
         if !center.entries.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Tasks").font(.headline)
+                Text("任务").font(.headline)
                 ForEach(center.entries.prefix(4)) { entry in
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         HStack(spacing: 12) {
@@ -259,20 +259,20 @@ struct CatalogDistribution: Identifiable {
     let id: String, name: String, summary: String, detail: String
     let experimental: Bool
     static let all: [CatalogDistribution] = [
-        .init(id: "debian", name: "Debian 13", summary: "Recommended", detail: "Stable, widest app support, all desktops", experimental: false),
-        .init(id: "arch", name: "Arch Linux ARM", summary: "Rolling release", detail: "pacman, X11 and Wayland desktops, KDE Plasma", experimental: false),
-        .init(id: "fedora", name: "Fedora 44", summary: "DNF userspace", detail: "Lightweight desktop and KDE Plasma", experimental: false),
-        .init(id: "ubuntu", name: "Ubuntu 24.04", summary: "Ubuntu Base", detail: "APT, i3 and Ubuntu GNOME", experimental: false),
-        .init(id: "pop", name: "Pop!_OS 24.04", summary: "By System76", detail: "Ubuntu base with Pop!_OS's repository and look", experimental: false),
-        .init(id: "zorin", name: "Zorin OS 18", summary: "Windows-like", detail: "Ubuntu base with Zorin OS's repositories and look", experimental: false),
+        .init(id: "debian", name: "Debian 13", summary: "Recommended", detail: "稳定、应用兼容性最广，支持全部桌面", experimental: false),
+        .init(id: "arch", name: "Arch Linux ARM", summary: "滚动发行版", detail: "pacman、X11 与 Wayland 桌面、KDE Plasma", experimental: false),
+        .init(id: "fedora", name: "Fedora 44", summary: "DNF userspace", detail: "轻量桌面与 KDE Plasma", experimental: false),
+        .init(id: "ubuntu", name: "Ubuntu 24.04", summary: "Ubuntu Base", detail: "APT、i3 与 Ubuntu GNOME", experimental: false),
+        .init(id: "pop", name: "Pop!_OS 24.04", summary: "By System76", detail: "基于 Ubuntu，使用 Pop!_OS 的软件源与外观", experimental: false),
+        .init(id: "zorin", name: "Zorin OS 18", summary: "Windows-like", detail: "基于 Ubuntu，使用 Zorin OS 的软件源与外观", experimental: false),
         .init(id: "void", name: "Void Linux", summary: "Independent", detail: "Independent rolling release with xbps; very light", experimental: false),
-        .init(id: "nixos", name: "NixOS 26.05", summary: "Declarative · Experimental", detail: "Genuine NixOS with the Nix package manager; Xfce desktop", experimental: true),
-        .init(id: "manjaro", name: "Manjaro ARM", summary: "Arch-based · Experimental", detail: "Manjaro's repositories with Arch's desktops", experimental: true),
-        .init(id: "opensuse", name: "openSUSE Tumbleweed", summary: "zypper · Experimental", detail: "openSUSE's rolling release; Xfce desktop", experimental: true),
-        .init(id: "gentoo", name: "Gentoo", summary: "emerge · Experimental", detail: "Gentoo with prebuilt binary packages; terminal", experimental: true),
-        .init(id: "kali", name: "Kali Linux", summary: "Security tools", detail: "Kali's Xfce desktop and tool sets", experimental: false),
-        .init(id: "alpine", name: "Alpine 3.24", summary: "Small and fast", detail: "Mainly for the terminal", experimental: false),
-        .init(id: "steamos", name: "SteamOS ARM64", summary: "Valve SteamFrame image", detail: "Downloads Valve's ARM64 recovery image; not official SteamOS support, no Steam games", experimental: true),
+        .init(id: "nixos", name: "NixOS 26.05", summary: "声明式 · 实验性", detail: "Genuine NixOS with the Nix package manager; Xfce desktop", experimental: true),
+        .init(id: "manjaro", name: "Manjaro ARM", summary: "基于 Arch · 实验性", detail: "Manjaro 软件源搭配 Arch 桌面", experimental: true),
+        .init(id: "opensuse", name: "openSUSE Tumbleweed", summary: "zypper · 实验性", detail: "openSUSE's rolling release; Xfce desktop", experimental: true),
+        .init(id: "gentoo", name: "Gentoo", summary: "emerge · 实验性", detail: "Gentoo with prebuilt binary packages; terminal", experimental: true),
+        .init(id: "kali", name: "Kali Linux", summary: "安全工具", detail: "Kali 的 Xfce 桌面与工具集", experimental: false),
+        .init(id: "alpine", name: "Alpine 3.24", summary: "小巧快速", detail: "主要用于终端", experimental: false),
+        .init(id: "steamos", name: "SteamOS ARM64", summary: "Valve SteamFrame 镜像", detail: "Downloads Valve's ARM64 recovery image; not official SteamOS support, no Steam games", experimental: true),
     ]
 }
 
@@ -395,7 +395,7 @@ struct DesktopChoiceCard: View {
                     if let progress {
                         HStack(spacing: 6) { ProgressView().scaleEffect(0.7); Text(progress).font(.caption).foregroundColor(.secondary).lineLimit(2) }
                     } else if !installed {
-                        Label("Install", systemImage: "arrow.down.circle.fill").font(.caption.weight(.semibold)).foregroundColor(.accentColor)
+                        Label("安装", systemImage: "arrow.down.circle.fill").font(.caption.weight(.semibold)).foregroundColor(.accentColor)
                     }
                 }
                 Spacer(minLength: 4)
@@ -412,7 +412,7 @@ struct DesktopChoiceCard: View {
         .opacity(enabled || selected ? 1 : 0.55)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityHint(installed ? "Selects this desktop" : "Installs this desktop")
+        .accessibilityHint(installed ? "选择此桌面" : "安装此桌面")
     }
 }
 
@@ -434,8 +434,8 @@ struct InstalledDistributionCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Text(name).font(.headline).foregroundColor(.primary).lineLimit(1)
-                    if active { StatusChip(text: "Active", color: .green) }
-                    else if nextLaunch { StatusChip(text: "Next launch", color: .accentColor) }
+                    if active { StatusChip(text: "运行中", color: .green) }
+                    else if nextLaunch { StatusChip(text: "下次启动时生效", color: .accentColor) }
                 }
                 Text([version, size].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundColor(.secondary).lineLimit(1)
                 if let desktop { Label(desktop, systemImage: "macwindow").font(.caption).foregroundColor(.secondary).lineLimit(1) }
@@ -458,13 +458,13 @@ struct CatalogDistributionCard: View {
             HStack {
                 DistroBadge(distributionID: item.id, size: 38)
                 Spacer()
-                if item.experimental { StatusChip(text: "Experimental", color: .orange) }
+                if item.experimental { StatusChip(text: "实验性", color: .orange) }
             }
             Text(item.name).font(.subheadline.weight(.semibold)).foregroundColor(.primary)
             Text(item.summary).font(.caption).foregroundColor(.secondary)
             Text(item.detail).font(.caption2).foregroundColor(.secondary).lineLimit(3).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            Label(installed ? "Add Another" : "Install", systemImage: installed ? "plus" : "arrow.down.circle")
+            Label(installed ? "再添加一个" : "安装", systemImage: installed ? "plus" : "arrow.down.circle")
                 .font(.caption.weight(.semibold)).foregroundColor(.accentColor)
         }
         .padding(14).frame(maxWidth: .infinity, minHeight: 168, alignment: .topLeading)
@@ -586,7 +586,7 @@ struct SystemResourcesView: View {
                 cpuCard
                 entitlementCard
                 if pendingRestart {
-                    Label("Applies the next time LinuxRunner starts. Close it from the app switcher and open it again.", systemImage: "arrow.clockwise.circle.fill")
+                    Label("下次启动 LinuxRunner 时生效。请从应用切换器彻底关闭后重新打开。", systemImage: "arrow.clockwise.circle.fill")
                         .font(.footnote.weight(.medium)).foregroundStyle(.blue)
                         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.blue.opacity(0.12)))
@@ -597,11 +597,11 @@ struct SystemResourcesView: View {
             .animation(.easeOut(duration: 0.2), value: pendingRestart)
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
-        .navigationTitle("CPU & Memory")
+        .navigationTitle("CPU 与内存")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { sliderMB = Double(memoryMB == 0 ? recommendedMB : clamp(memoryMB)) }
         .onReceive(ticker) { _ in allowanceMB = Self.measureAllowanceMB() }
-        .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { commitManual() } } }
+        .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("完成") { commitManual() } } }
     }
 
     // MARK: Header
@@ -611,9 +611,9 @@ struct SystemResourcesView: View {
             LRIconTile(symbol: "speedometer", colors: [.indigo, .teal], size: 54)
             VStack(alignment: .leading, spacing: 3) {
                 Text(UIDevice.current.model).font(.headline)
-                Text("\(coreSummary) · \(deviceGB) GB memory").font(.subheadline).foregroundStyle(.secondary)
+                Text("\(coreSummary) · \(deviceGB) GB 内存").font(.subheadline).foregroundStyle(.secondary)
                 if let allowanceMB {
-                    Text("iOS allows LinuxRunner about \(Self.format(allowanceMB)) now").font(.caption).foregroundStyle(.secondary)
+                    Text("iOS 当前允许 LinuxRunner 使用约 \(Self.format(allowanceMB))").font(.caption).foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: 0)
@@ -631,16 +631,16 @@ struct SystemResourcesView: View {
     private var memoryCard: some View {
         let automatic = memoryMB == 0
         let shown = automatic ? recommendedMB : Int(sliderMB)
-        return card(title: "Linux Memory", symbol: "memorychip.fill", colors: [.teal, .blue],
-                    value: automatic ? "Automatic" : Self.format(memoryMB)) {
+        return card(title: "Linux 内存", symbol: "memorychip.fill", colors: [.teal, .blue],
+                    value: automatic ? "自动" : Self.format(memoryMB)) {
             Toggle(isOn: Binding(get: { automatic }, set: { on in
                 withAnimation(.easeOut(duration: 0.2)) {
                     if on { memoryMB = 0 } else { sliderMB = Double(recommendedMB); memoryMB = recommendedMB }
                 }
             })) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Automatic").font(.subheadline.weight(.medium))
-                    Text("Half of what iOS allows, at most 4 GB").font(.caption).foregroundStyle(.secondary)
+                    Text("自动").font(.subheadline.weight(.medium))
+                    Text("iOS 允许量的一半，最多 4 GB").font(.caption).foregroundStyle(.secondary)
                 }
             }
             .tint(.teal)
@@ -663,7 +663,7 @@ struct SystemResourcesView: View {
                     HStack {
                         Text(Self.format(Self.runtimeMinMB)); Spacer()
                         Button { withAnimation { sliderMB = Double(recommendedMB); memoryMB = recommendedMB } } label: {
-                            Text("Recommended \(Self.format(recommendedMB))")
+                            Text("推荐 \(Self.format(recommendedMB))")
                         }.buttonStyle(.borderless)
                         Spacer(); Text(Self.format(maximumMB))
                     }
@@ -675,19 +675,19 @@ struct SystemResourcesView: View {
                                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(.tertiarySystemGroupedBackground)))
                                 .onSubmit(commitManual)
                             Text("MB").foregroundStyle(.secondary)
-                            Button("Set", action: commitManual).buttonStyle(.borderedProminent).tint(.teal)
+                            Button("设定", action: commitManual).buttonStyle(.borderedProminent).tint(.teal)
                         }
                         .transition(.opacity)
                     } else {
                         Button { manualText = "\(memoryMB)"; withAnimation { showManual = true }; manualFocused = true } label: {
-                            Label("Enter an exact amount", systemImage: "keyboard").font(.footnote)
+                            Label("输入精确数值", systemImage: "keyboard").font(.footnote)
                         }.buttonStyle(.borderless)
                     }
                     riskMessage(risk(shown))
                 }
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
-            Text("The memory Linux programs see. Java, browsers and games size their heaps from it. What they really use still counts against the limit iOS gives LinuxRunner.")
+            Text("Linux 程序可见的内存量。Java、浏览器和游戏会据此调整堆大小。实际占用仍计入 iOS 给 LinuxRunner 的内存上限。")
                 .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -724,16 +724,16 @@ struct SystemResourcesView: View {
     private var cpuCard: some View {
         let automatic = cores == 0
         return card(title: "CPU Cores", symbol: "cpu.fill", colors: [.indigo, .purple],
-                    value: automatic ? "Automatic · \(min(4, hostCores))" : "\(cores) of \(hostCores)") {
+                    value: automatic ? "Automatic · \(min(4, hostCores))" : "\(cores) / \(hostCores)") {
             HStack(spacing: 8) {
                 preset("Efficient", symbol: "leaf.fill", value: min(2, hostCores))
-                preset("Balanced", symbol: "dial.medium.fill", value: 0)
-                preset("Performance", symbol: "bolt.fill", value: performanceCores > 0 ? performanceCores : hostCores)
+                preset("均衡", symbol: "dial.medium.fill", value: 0)
+                preset("性能", symbol: "bolt.fill", value: performanceCores > 0 ? performanceCores : hostCores)
             }
             Stepper(value: Binding(get: { automatic ? min(4, hostCores) : cores }, set: { cores = min(hostCores, max(1, $0)) }), in: 1...hostCores) {
-                Text("Custom: \(automatic ? min(4, hostCores) : cores) cores").font(.subheadline.monospacedDigit())
+                Text("自定义：\(automatic ? min(4, hostCores) : cores) 核心").font(.subheadline.monospacedDigit())
             }
-            Text("Linux programs start this many worker threads, each on its own core. More cores speed up compiling, rendering and browsers but use more battery and heat. Balanced keeps 4.")
+            Text("Linux 程序将启动相应数量的工作线程，每个线程运行在独立核心上。更多核心可加快编译、渲染和浏览器速度，但会增加耗电与发热。「均衡」保持 4 核。")
                 .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -757,12 +757,12 @@ struct SystemResourcesView: View {
     // MARK: Entitlements
 
     private var entitlementCard: some View {
-        card(title: "Memory Entitlements", symbol: "checkmark.shield.fill", colors: [.green, .mint], value: "") {
-            entitlementRow("Increased Memory Limit", granted: entitlements.increased)
-            entitlementRow("Extended Virtual Addressing", granted: entitlements.extended)
+        card(title: "内存额度", symbol: "checkmark.shield.fill", colors: [.green, .mint], value: "") {
+            entitlementRow("提高内存上限", granted: entitlements.increased)
+            entitlementRow("扩展虚拟寻址", granted: entitlements.extended)
             Text(entitlements.increased || entitlements.extended
-                 ? "Read from this installation's signature. The limit above is what iOS actually allows with them."
-                 : "Not in this installation's signature. They come from the signing method: a paid developer account or a signer that keeps them (TrollStore and some sideloading tools). Adding them to the IPA alone does not grant them.")
+                 ? "读取自本次安装的签名。上述上限是 iOS 在具备这些权限时实际允许的值。"
+                 : "本次安装的签名中不含这些权限。它们取决于签名方式：付费开发者账号，或保留这些权限的签名工具（TrollStore 及部分侧载工具）。仅往 IPA 里添加声明并不会获得权限。")
                 .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -770,7 +770,7 @@ struct SystemResourcesView: View {
         HStack {
             Text(title).font(.subheadline)
             Spacer()
-            Label(granted ? "Granted" : "Not granted", systemImage: granted ? "checkmark.circle.fill" : "minus.circle")
+            Label(granted ? "Granted" : "未授权", systemImage: granted ? "checkmark.circle.fill" : "minus.circle")
                 .font(.subheadline.weight(.medium)).foregroundStyle(granted ? .green : .secondary)
         }
     }
@@ -903,7 +903,7 @@ struct LRStatusPill: View {
     }
 }
 struct LRMoreInfo<Content: View>: View {
-    var title = "More info"
+    var title = "更多信息"
     @ViewBuilder let content: () -> Content
     @State private var open = false
     var body: some View {
@@ -985,7 +985,7 @@ struct LRNavRow: View {
                 state = .failed(code == 403 ? "GitHub limits how often it can be asked. Try again in an hour." : "GitHub answered with status \(code).")
                 return
             }
-            guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { state = .failed("GitHub sent an unexpected answer."); return }
+            guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { state = .failed("GitHub 返回了异常响应"); return }
             let parsed = Self.parse(json)
             release = parsed
             lastChecked = Date(); UserDefaults.standard.set(lastChecked, forKey: "LinuxRunnerUpdates.lastChecked")
@@ -1099,7 +1099,7 @@ struct UpdatesView: View {
             .animation(.easeOut(duration: 0.2), value: updates.state)
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
-        .navigationTitle("Updates").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("更新").navigationBarTitleDisplayMode(.inline)
         .task { if updates.release == nil { await updates.check() } }
         .refreshable { await updates.check() }
         .sheet(item: Binding(get: { shareURL.map { ExportItem(url: $0) } }, set: { if $0 == nil { shareURL = nil } })) { item in
@@ -1112,7 +1112,7 @@ struct UpdatesView: View {
             Text(statusTitle).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
             Text(statusDetail).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 24) {
-                versionColumn("Installed", "\(updates.installedVersion) (\(updates.installedBuild))")
+                versionColumn("已安装", "\(updates.installedVersion) (\(updates.installedBuild))")
                 versionColumn("Latest", updates.release.map { "\($0.version)" + ($0.build.map { " (\($0))" } ?? "") } ?? "—")
             }.padding(.top, 4)
             Button { Task { await updates.check() } } label: {
@@ -1123,7 +1123,7 @@ struct UpdatesView: View {
             }
             .buttonStyle(.borderedProminent).disabled(updates.state == .checking)
             if let checked = updates.lastChecked {
-                Text("Last checked \(checked.formatted(.relative(presentation: .named)))").font(.caption).foregroundStyle(.secondary)
+                Text("上次检查：\(checked.formatted(.relative(presentation: .named)))").font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding(20).frame(maxWidth: .infinity)
@@ -1165,7 +1165,7 @@ struct UpdatesView: View {
         case .failed(let reason): return reason
         case .available: return "Install it with the same tool you used for LinuxRunner. Your settings and Linux distributions stay as they are."
         case .upToDate: return "You have the latest release."
-        default: return "Releases come from LinuxRunner's GitHub page."
+        default: return "更新来自 LinuxRunner 的 GitHub 页面"
         }
     }
     private func installCard(_ release: UpdateChecker.Release) -> some View {
@@ -1173,7 +1173,7 @@ struct UpdatesView: View {
             HStack(spacing: 12) {
                 LRIconTile(symbol: "shippingbox.fill", colors: [.blue, .cyan])
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Install the Update").font(.headline)
+                    Text("安装更新").font(.headline)
                     if let size = release.ipaSize { Text(ByteCountFormatter.string(fromByteCount: size, countStyle: .file)).font(.caption).foregroundStyle(.secondary) }
                 }
             }
@@ -1181,28 +1181,28 @@ struct UpdatesView: View {
             if !installers.isEmpty {
                 ForEach(installers) { installer in
                     Button { UIApplication.shared.open(installer.url) } label: {
-                        Label("Install with \(installer.name)", systemImage: installer.symbol).frame(maxWidth: .infinity, minHeight: 40)
+                        Label("使用 \(installer.name) 安装", systemImage: installer.symbol).frame(maxWidth: .infinity, minHeight: 40)
                     }.buttonStyle(.bordered)
                 }
             }
             if let progress = updates.progress {
                 VStack(alignment: .leading, spacing: 6) {
                     ProgressView(value: progress)
-                    HStack { Text("Downloading \(Int(progress * 100))%").font(.caption.monospacedDigit()).foregroundStyle(.secondary); Spacer(); Button("Cancel") { updates.cancel() }.font(.caption) }
+                    HStack { Text("正在下载 \(Int(progress * 100))%").font(.caption.monospacedDigit()).foregroundStyle(.secondary); Spacer(); Button("取消") { updates.cancel() }.font(.caption) }
                 }
             } else if let file = updates.downloaded {
                 Button { shareURL = file } label: {
-                    Label("Open IPA in…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 40)
+                    Label("在以下应用中打开 IPA…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 40)
                 }.buttonStyle(.borderedProminent)
-                Text("Saved in Files › On My iPhone › LinuxRunner › Downloads. Choose your signing app in the share sheet, or open it from Files.")
+                Text("已保存到「文件 › 我的 iPhone › LinuxRunner › 下载」。在分享面板中选择签名工具，或从「文件」中打开。")
                     .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else if release.ipaURL != nil {
                 Button { updates.download() } label: {
-                    Label("Download IPA", systemImage: "arrow.down.circle").frame(maxWidth: .infinity, minHeight: 40)
+                    Label("下载 IPA", systemImage: "arrow.down.circle").frame(maxWidth: .infinity, minHeight: 40)
                 }.buttonStyle(installers.isEmpty ? AnyPrimitiveButtonStyle(BorderedProminentButtonStyle()) : AnyPrimitiveButtonStyle(BorderedButtonStyle()))
             }
             if let error = updates.downloadError { Label(error, systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange) }
-            Text("iOS does not let an app replace itself. The installer you choose signs and installs the update; LinuxRunner never asks for your Apple ID. Keep the same bundle identifier so your data stays.")
+            Text("iOS 不允许应用自行替换自身。所选安装器会完成签名与更新安装；LinuxRunner 不会索取你的 Apple ID。请保持相同的 Bundle ID，以保留数据。")
                 .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(16)
@@ -1222,7 +1222,7 @@ struct UpdatesView: View {
                 case .paragraph(let text): Text(UpdateNotes.inline(text)).font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            Link(destination: release.page) { Label("View on GitHub", systemImage: "safari").font(.footnote) }
+            Link(destination: release.page) { Label("在 GitHub 上查看", systemImage: "safari").font(.footnote) }
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
@@ -1230,8 +1230,8 @@ struct UpdatesView: View {
     private var settingsCard: some View {
         Toggle(isOn: Binding(get: { updates.automatic }, set: { updates.automatic = $0 })) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Check Automatically").font(.subheadline.weight(.medium))
-                Text("Once a day when you open Settings").font(.caption).foregroundStyle(.secondary)
+                Text("自动检查").font(.subheadline.weight(.medium))
+                Text("打开「设置」时每天检查一次").font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding(16)
@@ -1297,7 +1297,7 @@ private struct AnyPrimitiveButtonStyle: PrimitiveButtonStyle {
 /// RemotePairingPortResolver; 49152 only when nothing is advertised.
 enum RemotePairingPort {
     static let fallback: UInt16 = 49152
-    private(set) static var lastEndpoint = "not looked up yet"
+    private(set) static var lastEndpoint = "尚未查询"
     static func discover(timeout: TimeInterval = 5, completion: @escaping (UInt16, String) -> Void) {
         let queue = DispatchQueue(label: "dev.linuxrunner.remote-pairing-port")
         let parameters = NWParameters.tcp
@@ -1373,9 +1373,9 @@ enum RemotePairingPort {
     /// Why the built-in method cannot run here, or nil.
     static var unavailableReason: String? {
         #if targetEnvironment(simulator)
-        return "Built-in JIT works only on an iPhone or iPad."
+        return "内置 JIT 仅适用于 iPhone 或 iPad"
         #else
-        guard #available(iOS 17.4, *) else { return "Built-in JIT needs iOS 17.4 or later. Use StikDebug instead." }
+        guard #available(iOS 17.4, *) else { return "内置 JIT 需要 iOS 17.4 或更高版本，请改用 StikDebug" }
         if getenv("LC_HOME_PATH") != nil { return "Built-in JIT does not work inside LiveContainer. Use StikDebug instead." }
         if helperIdentifier == nil { return "The JIT helper is missing from this installation. Reinstall LinuxRunner and keep its app extensions if your sideloading tool asks." }
         return nil
@@ -1389,17 +1389,17 @@ enum RemotePairingPort {
         let data = try Data(contentsOf: url)
         // Lockdown pairing files (jitterbugpair, iloader) and RPPairing files are property lists.
         guard let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any], !plist.isEmpty else {
-            throw NSError(domain: "LinuxRunnerJIT", code: 1, userInfo: [NSLocalizedDescriptionKey: "This is not a pairing file. Create one with jitterbugpair, iloader or SideStore's pairing tool, then import the .mobiledevicepairing or .plist file."])
+            throw NSError(domain: "LinuxRunnerJIT", code: 1, userInfo: [NSLocalizedDescriptionKey: "这不是配对文件。请用 jitterbugpair、iloader 或 SideStore 的配对工具生成，再导入 .mobiledevicepairing 或 .plist 文件"])
         }
         try data.write(to: Self.pairingURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         hasPairingFile = true
-        lastMessage = "Pairing file imported."; lastOK = true
+        lastMessage = "配对文件已导入"; lastOK = true
     }
     /// Pairing made on this device (OnDevicePairing).
     func storePairing(_ data: Data) throws {
         try data.write(to: Self.pairingURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         hasPairingFile = true
-        lastMessage = "Paired on this device."; lastOK = true
+        lastMessage = "已在本机完成配对"; lastOK = true
     }
     func removePairing() {
         try? FileManager.default.removeItem(at: Self.pairingURL); hasPairingFile = false
@@ -1410,7 +1410,7 @@ enum RemotePairingPort {
         if operation == "reset" || Self.unavailableReason != nil { dispatch(operation, port: nil, completion: completion); return }
         RemotePairingPort.discover { [weak self] port, source in
             self?.dispatch(operation, port: port) { reply in
-                guard !reply.ok, reply.message.contains("Timed out connecting") || reply.message.contains("Connection refused") else { completion(reply); return }
+                guard !reply.ok, reply.message.contains("连接超时") || reply.message.contains("连接被拒绝") else { completion(reply); return }
                 let hint = source == "Bonjour"
                     ? " This iPhone's remote pairing service was found at port \(port), but it did not answer through LocalDevVPN: connect LocalDevVPN (on Wi-Fi, not cellular), turn off any other VPN, then Check Setup again."
                     : " This iPhone did not advertise its remote pairing service, so the default port \(port) was tried. Connect LocalDevVPN on Wi-Fi, allow Local Network access for LinuxRunner (Settings › Privacy & Security › Local Network), turn off any other VPN, and pair again if it still fails."
@@ -1421,16 +1421,16 @@ enum RemotePairingPort {
     private func dispatch(_ operation: String, port: UInt16?, completion: @escaping (Reply) -> Void) {
         func fail(_ text: String) { completion(Reply(ok: false, message: text, txm: nil)) }
         if let reason = Self.unavailableReason { fail(reason); return }
-        guard let identifier = Self.helperIdentifier else { fail("The JIT helper is missing."); return }
+        guard let identifier = Self.helperIdentifier else { fail("缺少 JIT 辅助组件"); return }
         var info: [String: Any] = ["lr-jit-op": operation]
         if operation != "reset" {
-            guard let pairing = try? Data(contentsOf: Self.pairingURL) else { fail("Import this iPhone's pairing file first."); return }
+            guard let pairing = try? Data(contentsOf: Self.pairingURL) else { fail("请先导入这台 iPhone 的配对文件"); return }
             info["lr-jit-pairing"] = pairing
         }
         if operation == "enable" { info["lr-jit-pid"] = NSNumber(value: getpid()) }
         if let port { info["lr-jit-port"] = NSNumber(value: port) }
         if NSClassFromString("NSExtension") == nil { dlopen("/System/Library/Frameworks/ExtensionFoundation.framework/ExtensionFoundation", RTLD_NOW) }
-        guard let type = NSClassFromString("NSExtension") else { fail("iOS did not provide the extension service the JIT helper needs."); return }
+        guard let type = NSClassFromString("NSExtension") else { fail("iOS 未提供 JIT 辅助组件所需的扩展服务"); return }
         let factory = unsafeBitCast(type as AnyObject, to: LRExtensionClassShim.self)
         guard let found = try? factory.extension(withIdentifier: identifier) else { fail("iOS could not find the JIT helper (\(identifier)). Reinstall LinuxRunner with its app extensions."); return }
         let shim = unsafeBitCast(found, to: LRExtensionShim.self)
@@ -1446,10 +1446,10 @@ enum RemotePairingPort {
         }
         shim.setRequestCompletionBlock { _, items in
             let reply = (items?.first as? NSExtensionItem)?.userInfo ?? [:]
-            finish(Reply(ok: reply["lr-jit-ok"] as? Bool ?? false, message: reply["lr-jit-message"] as? String ?? "The JIT helper finished without an answer.", txm: reply["lr-jit-txm"] as? Bool))
+            finish(Reply(ok: reply["lr-jit-ok"] as? Bool ?? false, message: reply["lr-jit-message"] as? String ?? "JIT 辅助组件未返回响应即结束", txm: reply["lr-jit-txm"] as? Bool))
         }
-        shim.setRequestCancellationBlock { _, error in finish(Reply(ok: false, message: "The JIT helper stopped: \(error?.localizedDescription ?? "cancelled")", txm: nil)) }
-        shim.setRequestInterruptionBlock { _ in finish(Reply(ok: false, message: "The JIT helper stopped unexpectedly. Try again.", txm: nil)) }
+        shim.setRequestCancellationBlock { _, error in finish(Reply(ok: false, message: "JIT 助手已停止：\(error?.localizedDescription ?? "cancelled")", txm: nil)) }
+        shim.setRequestInterruptionBlock { _ in finish(Reply(ok: false, message: "JIT 助手意外停止，请重试。", txm: nil)) }
         let item = NSExtensionItem(); item.userInfo = info
         shim.beginExtensionRequest(withInputItems: [item]) { uuid in
             if uuid == nil { finish(Reply(ok: false, message: "iOS did not start the JIT helper. Reinstall LinuxRunner with its app extensions.", txm: nil)) }
@@ -1459,7 +1459,7 @@ enum RemotePairingPort {
 
     /// Checks LocalDevVPN, the pairing and the Developer Disk Image.
     func prepare() {
-        busy = "Preparing"; lastMessage = "Connecting through LocalDevVPN and checking the Developer Disk Image (the first time it downloads it)…"; lastOK = false
+        busy = "Preparing"; lastMessage = "正在通过 LocalDevVPN 连接并检查开发者磁盘镜像（首次会下载）…"; lastOK = false
         send("prepare") { [weak self] reply in
             self?.busy = nil; self?.lastOK = reply.ok; self?.lastMessage = reply.message
             LRRuntimeBridge.logCategory("JIT", event: "built-in helper: prepare ok=\(reply.ok) \(reply.message)")
@@ -1470,7 +1470,7 @@ enum RemotePairingPort {
     /// (as soon as the debugger is attached on TXM devices, after the clean
     /// detach otherwise). Success is reported only from the runtime's check.
     func enable(onFinish: @escaping (Bool, String) -> Void) {
-        busy = "Enabling"; lastMessage = "Attaching the debugger to LinuxRunner…"; lastOK = false
+        busy = "Enabling"; lastMessage = "正在将调试器附加到 LinuxRunner…"; lastOK = false
         var activated = false
         func activate() -> (Bool, String) {
             var detail: NSString?
@@ -1543,18 +1543,18 @@ enum RemotePairingPort {
     func start() {
         guard Self.isSupported, !active, session == nil else { return }
         var error: UnsafeMutablePointer<CChar>?
-        guard let session = lr_pairing_new("LinuxRunner", &error) else { phase = .failed(Self.take(error) ?? "LinuxRunner could not open its pairing port."); return }
+        guard let session = lr_pairing_new("LinuxRunner", &error) else { phase = .failed(Self.take(error) ?? "LinuxRunner 无法打开配对端口"); return }
         self.session = session
         phase = .waiting
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         guard publish(session) else { lr_pairing_free(session); self.session = nil; return }
         grace = UIApplication.shared.beginBackgroundTask(withName: "LinuxRunner pairing") {
-            MainActor.assumeIsolated { OnDevicePairing.shared.cancel(reason: "iOS paused LinuxRunner before pairing finished. Try again and pair from Settings straight away.") }
+            MainActor.assumeIsolated { OnDevicePairing.shared.cancel(reason: "配对完成前 iOS 暂停了 LinuxRunner。请重试，并立即在「设置」中开始配对") }
         }
         deadline = Timer.scheduledTimer(withTimeInterval: Self.timeout, repeats: false) { _ in
-            MainActor.assumeIsolated { OnDevicePairing.shared.cancel(reason: "Pairing timed out. Start again when you are ready.") }
+            MainActor.assumeIsolated { OnDevicePairing.shared.cancel(reason: "配对超时，准备好后可重新开始") }
         }
-        LRRuntimeBridge.logCategory("JIT", event: "on-device pairing started")
+        LRRuntimeBridge.logCategory("JIT", event: "机内配对已启动")
         DispatchQueue.global(qos: .userInitiated).async {
             var bytes: UnsafeMutablePointer<UInt8>?, length = 0
             var device: UnsafeMutablePointer<CChar>?, failure: UnsafeMutablePointer<CChar>?
@@ -1591,10 +1591,10 @@ enum RemotePairingPort {
         case 0:
             if let data, (try? BuiltInJIT.shared.storePairing(data)) != nil {
                 phase = .paired(device ?? "this \(Self.deviceKind)")
-                LRRuntimeBridge.logCategory("JIT", event: "on-device pairing finished")
-            } else { phase = .failed("Pairing finished, but LinuxRunner could not save the pairing file.") }
+                LRRuntimeBridge.logCategory("JIT", event: "机内配对已完成")
+            } else { phase = .failed("配对完成，但 LinuxRunner 无法保存配对文件") }
         case 2: if active { phase = .idle }
-        default: phase = .failed(message.map { "Pairing failed: \($0)" } ?? "Pairing failed. Try again.")
+        default: phase = .failed(message.map { "Pairing failed: \($0)" } ?? "配对失败，请重试")
         }
         if grace != .invalid { UIApplication.shared.endBackgroundTask(grace); grace = .invalid }
     }
@@ -1627,8 +1627,8 @@ enum RemotePairingPort {
         if let session { lr_pairing_cancel(session) }
         stopAdvertising()
         phase = .failed(error == DNSServiceErrorType(kDNSServiceErr_PolicyDenied)
-            ? "LinuxRunner needs Local Network access to pair. Allow it in Settings › Apps › LinuxRunner, then try again."
-            : "LinuxRunner could not announce itself on the local network. Check that Wi-Fi is on, then try again.")
+            ? "LinuxRunner 需要本地网络权限才能配对。请在「设置 › App › LinuxRunner」中允许后重试"
+            : "LinuxRunner 无法在本地网络中广播自己。请确认 Wi-Fi 已开启后重试")
     }
     private func stopAdvertising() { if let registration { DNSServiceRefDeallocate(registration) }; registration = nil }
 }
@@ -1701,7 +1701,7 @@ final class IPhoneBridge: NSObject, UIImagePickerControllerDelegate, UINavigatio
         switch fields["command"] {
         case "notify":
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
-                guard granted else { DispatchQueue.main.async { finish(false, "", "notifications are off for LinuxRunner (Settings › Notifications)") }; return }
+                guard granted else { DispatchQueue.main.async { finish(false, "", "LinuxRunner 的通知已关闭（设置 › 通知）") }; return }
                 let content = UNMutableNotificationContent()
                 content.title = fields["title"] ?? "Linux"; content.body = text; content.sound = .default
                 UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "linux-\(id)", content: content, trigger: nil)) { error in
@@ -1722,18 +1722,18 @@ final class IPhoneBridge: NSObject, UIImagePickerControllerDelegate, UINavigatio
             UIDevice.current.isBatteryMonitoringEnabled = true
             let level = UIDevice.current.batteryLevel
             let state: String = { switch UIDevice.current.batteryState { case .charging: return "charging"; case .full: return "full"; case .unplugged: return "on battery"; default: return "unknown" } }()
-            finish(level >= 0, level >= 0 ? "\(Int((level * 100).rounded()))% \(state)" : "", level >= 0 ? "" : "battery level unavailable")
+            finish(level >= 0, level >= 0 ? "\(Int((level * 100).rounded()))% \(state)" : "", level >= 0 ? "" : "无法获取电量")
         case "open":
             let target = text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let url = URL(string: target), let scheme = url.scheme?.lowercased(), ["http", "https", "mailto", "tel", "sms", "maps", "facetime"].contains(scheme) else {
                 finish(false, "", "only http, https, mailto, tel, sms, maps and facetime links can be opened"); return
             }
-            UIApplication.shared.open(url) { opened in finish(opened, "", opened ? "" : "iOS could not open the link") }
+            UIApplication.shared.open(url) { opened in finish(opened, "", opened ? "" : "iOS 无法打开该链接") }
         case "share":
             let payload = base.appendingPathExtension("payload")
             let named = base.deletingLastPathComponent().appendingPathComponent(id + "-" + (fields["name"] ?? "file").replacingOccurrences(of: "/", with: "_"))
             try? FileManager.default.moveItem(at: payload, to: named)
-            guard FileManager.default.fileExists(atPath: named.path), let top = Self.topController() else { finish(false, "", "nothing to share"); return }
+            guard FileManager.default.fileExists(atPath: named.path), let top = Self.topController() else { finish(false, "", "没有可共享的内容"); return }
             let sheet = UIActivityViewController(activityItems: [named], applicationActivities: nil)
             sheet.popoverPresentationController?.sourceView = top.view
             sheet.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 1, height: 1)
@@ -1748,7 +1748,7 @@ final class IPhoneBridge: NSObject, UIImagePickerControllerDelegate, UINavigatio
             try? (UIPasteboard.general.string ?? "").write(to: base.appendingPathExtension("text"), atomically: true, encoding: .utf8)
             finish(true, "", "")
         case "torch":
-            guard let device = AVCaptureDevice.default(for: .video), device.hasTorch else { finish(false, "", "this device has no flashlight"); return }
+            guard let device = AVCaptureDevice.default(for: .video), device.hasTorch else { finish(false, "", "此设备没有手电筒"); return }
             do { try device.lockForConfiguration(); device.torchMode = fields["state"] == "on" ? .on : .off; device.unlockForConfiguration(); finish(true, "", "") }
             catch { finish(false, "", error.localizedDescription) }
         case "say":
@@ -1759,13 +1759,13 @@ final class IPhoneBridge: NSObject, UIImagePickerControllerDelegate, UINavigatio
             let machine = withUnsafeBytes(of: &info.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
             finish(true, "\(machine) · iOS \(UIDevice.current.systemVersion) · \(ProcessInfo.processInfo.physicalMemory >> 30) GB · battery \(Int((UIDevice.current.batteryLevel * 100).rounded()))%", "")
         case "photo":
-            guard UIImagePickerController.isSourceTypeAvailable(.camera), let top = Self.topController() else { finish(false, "", "no camera available"); return }
+            guard UIImagePickerController.isSourceTypeAvailable(.camera), let top = Self.topController() else { finish(false, "", "没有可用摄像头"); return }
             photoRequest = base
             photoFinish = finish
             let picker = UIImagePickerController(); picker.sourceType = .camera; picker.delegate = self
             top.present(picker, animated: true)
         default:
-            finish(false, "", "unknown command")
+            finish(false, "", "未知命令")
         }
     }
 

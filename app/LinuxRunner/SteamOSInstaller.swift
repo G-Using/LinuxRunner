@@ -86,14 +86,14 @@ private final class SteamOSDownloader: NSObject, URLSessionDownloadDelegate, @un
     // Same task list, Live Activity and screensaver status as other installers.
     private var longTask: String?
     private func taskProgress() {
-        if longTask == nil, running { longTask = LongTaskCenter.shared.begin(title: "Installing SteamOS ARM64", detail: message, userStarted: true) }
+        if longTask == nil, running { longTask = LongTaskCenter.shared.begin(title: "正在安装 SteamOS ARM64", detail: message, userStarted: true) }
         if let longTask { LongTaskCenter.shared.update(longTask, detail: message, fraction: fraction) }
     }
     private func taskEnd(_ success: Bool, _ text: String) {
         if let longTask { LongTaskCenter.shared.end(longTask, success: success, message: text) }
         longTask = nil
     }
-    @Published var message = "Installs SteamOS ARM64 from Valve's SteamFrame recovery image."
+    @Published var message = "从 Valve 的 SteamFrame 恢复镜像安装 SteamOS ARM64"
     @Published var fraction = 0.0
     @Published var failure: String?
     private var operation: Task<Void, Never>?
@@ -137,14 +137,14 @@ private final class SteamOSDownloader: NSObject, URLSessionDownloadDelegate, @un
             do {
                 let manifest = try SteamOSManifest.load()
                 guard let source = manifest.source, let packages = manifest.packages else {
-                    throw SteamOSInstallError.failure("This build cannot download SteamOS directly.")
+                    throw SteamOSInstallError.failure("此版本无法直接下载 SteamOS")
                 }
                 let directory = Self.imageDirectory
                 let image = directory.appendingPathComponent(source.url.lastPathComponent)
                 let available = try LRRuntimeBridge.managedStorageURL().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage ?? 0
                 let required = manifest.directRequiredFreeBytes(imagePresent: Self.downloadedImage(manifest) != nil)
                 guard available >= required else {
-                    throw SteamOSInstallError.failure("Installing SteamOS needs " + ByteCountFormatter.string(fromByteCount: required, countStyle: .file) + " of free space (download, unpacking and the installed system). Free some space and try again.")
+                    throw SteamOSInstallError.failure("安装 SteamOS 需要 " + ByteCountFormatter.string(fromByteCount: required, countStyle: .file) + "的可用空间（下载、解压与安装后的系统）。请释放空间后重试")
                 }
                 let download = 0.35
                 if Self.downloadedImage(manifest) == nil {
@@ -156,13 +156,13 @@ private final class SteamOSDownloader: NSObject, URLSessionDownloadDelegate, @un
                         Task { @MainActor in
                             guard self.operationID == identifier, self.running else { return }
                             self.fraction = download * min(1, Double(written) / total)
-                            self.message = "Downloading SteamOS from Valve (" + ByteCountFormatter.string(fromByteCount: written, countStyle: .file) + " of " + ByteCountFormatter.string(fromByteCount: source.bytes, countStyle: .file) + ")"
+                            self.message = "正在从 Valve 下载 SteamOS（" + ByteCountFormatter.string(fromByteCount: written, countStyle: .file) + " of " + ByteCountFormatter.string(fromByteCount: source.bytes, countStyle: .file) + ")"
                             self.taskProgress()
                         }
                     }.run(source.url)
                 }
                 try Task.checkCancellation()
-                message = "Downloading display packages"
+                message = "正在下载显示组件"
                 taskProgress()
                 var packageFiles: [URL] = []
                 for package in packages {
@@ -179,7 +179,7 @@ private final class SteamOSDownloader: NSObject, URLSessionDownloadDelegate, @un
                 let metadata = ["distributionID": "steamos", "distribution": "SteamOS ARM64", "version": manifest.version,
                                 "packageManager": "pacman", "defaultShell": "/bin/bash", "sourceImageSHA256": source.sha256]
                 let work = directory.appendingPathComponent("work", isDirectory: true)
-                message = "Verifying Valve's SteamOS image"
+                message = "正在校验 Valve 的 SteamOS 镜像"
                 fraction = download
                 taskProgress()
                 try await Task.detached(priority: .utility) {
@@ -200,18 +200,18 @@ private final class SteamOSDownloader: NSObject, URLSessionDownloadDelegate, @un
                 var environment = LinuxEnvironment(name: "SteamOS ARM64 · Experimental", rootfsName: root)
                 environment.distribution = "SteamOS ARM64"; environment.distributionID = "steamos"
                 environment.packageManager = "pacman"; environment.rootfsVersion = manifest.version
-                environment.defaultShell = "/bin/bash"; environment.installationState = "Installed from Valve's SteamFrame recovery image"
+                environment.defaultShell = "/bin/bash"; environment.installationState = "从 Valve 的 SteamFrame 恢复镜像安装"
                 environment.desktopAvailability = "Plasma X11 included; session checked at startup"
                 UserDefaults.standard.set("plasma", forKey: "LinuxRunnerDesktop.environment." + root)
                 completion(environment)
-                fraction = 1; message = "SteamOS installed. Restart LinuxRunner to configure your account."
+                fraction = 1; message = "SteamOS 已安装，请重启 LinuxRunner 以配置账户"
                 taskEnd(true, message)
                 LRRuntimeBridge.logCategory("INSTALL", event: "SteamOS ARM64 installed from Valve's recovery image; SHA-256 verified")
             } catch {
                 let cancelled = token.isCancelled() || error is CancellationError || (error as NSError).code == NSUserCancelledError
-                failure = cancelled ? "Installation cancelled. Downloaded data was kept, so trying again continues where it stopped." : error.localizedDescription
-                LRRuntimeBridge.logCategory("INSTALL", event: failure ?? "SteamOS installation failed")
-                taskEnd(false, failure ?? "SteamOS installation failed")
+                failure = cancelled ? "安装已取消，已下载的数据已保留，重试将从此前进度继续" : error.localizedDescription
+                LRRuntimeBridge.logCategory("INSTALL", event: failure ?? "SteamOS 安装失败")
+                taskEnd(false, failure ?? "SteamOS 安装失败")
             }
         }
     }
@@ -232,16 +232,16 @@ private final class SteamOSDownloader: NSObject, URLSessionDownloadDelegate, @un
                 let attributes = try source.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
                 guard attributes.isRegularFile == true, attributes.isSymbolicLink != true,
                       Int64(attributes.fileSize ?? 0) == manifest.archiveBytes else {
-                    throw SteamOSInstallError.failure("Choose the prepared SteamOS rootfs.tar.gz that matches this app's image manifest.")
+                    throw SteamOSInstallError.failure("请选择与本 App 镜像清单匹配的已备好 SteamOS rootfs.tar.gz")
                 }
                 let available = try LRRuntimeBridge.managedStorageURL().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage ?? 0
                 guard available >= manifest.requiredFreeBytes else {
-                    throw SteamOSInstallError.failure("SteamOS installation needs " + ByteCountFormatter.string(fromByteCount: manifest.requiredFreeBytes, countStyle: .file) + " of available space for verification and installation.")
+                    throw SteamOSInstallError.failure("SteamOS 安装需要 " + ByteCountFormatter.string(fromByteCount: manifest.requiredFreeBytes, countStyle: .file) + "的可用空间以进行校验和安装")
                 }
                 let root = UUID().uuidString.lowercased()
                 let metadata = ["distributionID": "steamos", "distribution": "SteamOS ARM64", "version": manifest.version,
                                 "packageManager": "pacman", "defaultShell": "/bin/bash", "sourceImageSHA256": manifest.sourceImageSHA256]
-                message = "Verifying the prepared SteamOS filesystem"
+                message = "正在校验已备好的 SteamOS 文件系统"
                 taskProgress()
                 try await Task.detached(priority: .utility) {
                     try LRRuntimeBridge.importVerifiedEnvironment(source, root: root, sha256: manifest.archiveSHA256, metadata: metadata,
@@ -250,7 +250,7 @@ private final class SteamOSDownloader: NSObject, URLSessionDownloadDelegate, @un
                             Task { @MainActor in
                                 guard self.operationID == identifier, self.running else { return }
                                 self.fraction = value
-                                self.message = value < 0.2 ? "Verifying the prepared SteamOS filesystem" : "Installing SteamOS"
+                                self.message = value < 0.2 ? "正在校验已备好的 SteamOS 文件系统" : "Installing SteamOS"
                                 self.taskProgress()
                             }
                         }, cancel: { token.isCancelled() })
@@ -258,17 +258,17 @@ private final class SteamOSDownloader: NSObject, URLSessionDownloadDelegate, @un
                 var environment = LinuxEnvironment(name: "SteamOS ARM64 · Experimental", rootfsName: root)
                 environment.distribution = "SteamOS ARM64"; environment.distributionID = "steamos"
                 environment.packageManager = "pacman"; environment.rootfsVersion = manifest.version
-                environment.defaultShell = "/bin/bash"; environment.installationState = "Prepared image imported"
+                environment.defaultShell = "/bin/bash"; environment.installationState = "已导入备好镜像"
                 environment.desktopAvailability = "Plasma X11 prepared; session checked at startup"
                 UserDefaults.standard.set("plasma", forKey: "LinuxRunnerDesktop.environment." + root)
                 completion(environment)
-                fraction = 1; message = "SteamOS installed. Restart LinuxRunner to configure your account."
+                fraction = 1; message = "SteamOS 已安装，请重启 LinuxRunner 以配置账户"
                 taskEnd(true, message)
                 LRRuntimeBridge.logCategory("INSTALL", event: "Prepared SteamOS ARM64 image imported; SHA-256 verified")
             } catch {
-                failure = token.isCancelled() ? "Installation cancelled. Your selected archive and existing environments were kept." : error.localizedDescription
-                LRRuntimeBridge.logCategory("INSTALL", event: failure ?? "SteamOS installation failed")
-                taskEnd(false, failure ?? "SteamOS installation failed")
+                failure = token.isCancelled() ? "安装已取消，你选择的压缩包与现有环境均已保留" : error.localizedDescription
+                LRRuntimeBridge.logCategory("INSTALL", event: failure ?? "SteamOS 安装失败")
+                taskEnd(false, failure ?? "SteamOS 安装失败")
             }
         }
     }

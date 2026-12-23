@@ -21,7 +21,7 @@ enum FedoraImage {
         guard info.isRegularFile == true, info.isSymbolicLink != true,
               Int64(info.fileSize ?? -1) == bytes,
               try DebianInstaller.sha256(file) == sha256 else {
-            throw FedoraInstallError.failure("Fedora image verification failed. No filesystem was imported. Retry to download the authenticated image again.")
+            throw FedoraInstallError.failure("Fedora 镜像校验失败，未导入文件系统。请重试以下载已认证的镜像")
         }
     }
 }
@@ -125,7 +125,7 @@ enum FedoraImageDownload {
 }
 
 @MainActor final class FedoraInstaller: ObservableObject {
-    @Published var message = "Fedora Linux 44 ARM64 · official image · experimental userspace"
+    @Published var message = "Fedora Linux 44 ARM64 · 官方镜像 · 实验性用户态"
     @Published var fraction = 0.0 { didSet { if let longTask { LongTaskCenter.shared.update(longTask, detail: message, fraction: fraction) } } }
     private var longTask: String?
     private func trackLongTask(_ title: String) {
@@ -133,7 +133,7 @@ enum FedoraImageDownload {
         else if let token = longTask { longTask = nil; LongTaskCenter.shared.end(token, success: failure == nil, message: failure ?? message) }
     }
     @Published var running = false {
-        didSet { if running != oldValue { running ? LRRuntimeBridge.beginAwake("fedora-install") : LRRuntimeBridge.endAwake("fedora-install"); trackLongTask("Installing Fedora") } }
+        didSet { if running != oldValue { running ? LRRuntimeBridge.beginAwake("fedora-install") : LRRuntimeBridge.endAwake("fedora-install"); trackLongTask("正在安装 Fedora") } }
     }
     @Published var failure: String?
     private static var installing = false
@@ -143,7 +143,7 @@ enum FedoraImageDownload {
 
     func install(completion: @escaping (LinuxEnvironment) -> Void) {
         guard !running else { return }
-        guard !Self.installing else { failure = "Fedora Setup is already running."; return }
+        guard !Self.installing else { failure = "Fedora 安装程序已在运行"; return }
         Self.installing = true
         running = true; failure = nil; fraction = 0; cancellation = FedoraCancellation()
         let token = cancellation
@@ -157,7 +157,7 @@ enum FedoraImageDownload {
                 let image = cache.appendingPathComponent(FedoraImage.filename)
                 let storage = try LRRuntimeBridge.managedStorageURL().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeSupportsCaseSensitiveNamesKey])
                 let available = storage.volumeAvailableCapacityForImportantUsage ?? 0
-                guard available >= 2_000_000_000 else { throw FedoraInstallError.failure("Fedora needs at least 2 GB free for download and isolated base filesystem import. Desktop packages need additional space.") }
+                guard available >= 2_000_000_000 else { throw FedoraInstallError.failure("Fedora 下载与隔离基础文件系统导入至少需要 2 GB 可用空间，桌面软件包还需额外空间") }
                 // Fedora has distinct _Exit.2.gz and _exit.2.gz, among other
                 // case-sensitive paths. Never merge or drop files to fit a
                 // case-insensitive host (the default Mac Simulator location).
@@ -168,21 +168,21 @@ enum FedoraImageDownload {
                     throw FedoraInstallError.failure("This storage volume cannot preserve separate Linux filenames that differ only in case. Fedora was not installed; existing environments are preserved.")
                     #endif
                 }
-                message = "Checking cached Fedora image"
+                message = "正在检查缓存的 Fedora 镜像"
                 let valid = await Task.detached(priority: .utility) { (try? FedoraImage.verify(image)) != nil }.value
                 if !valid {
                     try Task.checkCancellation()
-                    message = "Downloading Fedora Linux 44 ARM64"
+                    message = "正在下载 Fedora Linux 44 ARM64"
                     let partial = cache.appendingPathComponent(FedoraImage.filename + ".partial")
                     try await FedoraImageDownload.fetch(from: FedoraImage.url, bytes: FedoraImage.bytes, to: partial) { offset, retrying in
                         Task { @MainActor in
                             guard self.running, !token.check(), self.fraction < 0.7 else { return }
                             self.fraction = max(self.fraction, Double(offset) / Double(FedoraImage.bytes) * 0.7)
-                            self.message = retrying ? "Reconnecting to Fedora. Downloaded segments are saved." : "Downloading Fedora Linux 44 ARM64"
+                            self.message = retrying ? "正在重新连接 Fedora，已下载的分段已保存" : "正在下载 Fedora Linux 44 ARM64"
                         }
                     }
                     fraction = 0.7
-                    message = "Verifying Fedora's authenticated image"
+                    message = "正在校验 Fedora 已认证镜像"
                     do {
                         try await Task.detached(priority: .utility) { try FedoraImage.verify(partial) }.value
                     } catch {
@@ -198,7 +198,7 @@ enum FedoraImageDownload {
                 let metadata = ["distributionID": "fedora", "distribution": "Fedora Linux", "version": FedoraImage.version,
                                 "packageManager": "dnf", "defaultShell": "/bin/bash", "image": FedoraImage.filename,
                                 "imageSHA256": FedoraImage.sha256, "source": FedoraImage.url.absoluteString]
-                message = "Extracting isolated Fedora filesystem"; fraction = 0.7
+                message = "正在提取隔离的 Fedora 文件系统"; fraction = 0.7
                 try await Task.detached(priority: .utility) {
                     // The shared importer snapshots and verifies these exact bytes again,
                     // preserves guest metadata, and publishes the root atomically.
@@ -213,13 +213,13 @@ enum FedoraImageDownload {
                 environment.distribution = "Fedora Linux"; environment.distributionID = "fedora"
                 environment.rootfsVersion = FedoraImage.version; environment.packageManager = "dnf"; environment.defaultShell = "/bin/bash"
                 environment.installationState = "Imported; first-start validation pending"
-                environment.guiAvailability = "Not installed"; environment.desktopAvailability = "Not installed"
+                environment.guiAvailability = "未安装"; environment.desktopAvailability = "未安装"
                 completion(environment)
-                fraction = 1; message = "Fedora imported. Relaunch to validate the base filesystem and configure your account."
-                LRRuntimeBridge.logCategory("INSTALL", event: "Fedora authenticated image import completed")
+                fraction = 1; message = "Fedora 已导入，请重新启动以验证基础文件系统并配置账户"
+                LRRuntimeBridge.logCategory("INSTALL", event: "Fedora 已认证镜像导入完成")
             } catch {
                 failure = error is CancellationError || token.check() ? "Installation cancelled. Saved download segments are retained for retry; existing environments are preserved." : error.localizedDescription
-                LRRuntimeBridge.logCategory("INSTALL", event: failure ?? "Fedora installation failed")
+                LRRuntimeBridge.logCategory("INSTALL", event: failure ?? "Fedora 安装失败")
             }
         }
     }
