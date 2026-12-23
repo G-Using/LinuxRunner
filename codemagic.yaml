@@ -1,0 +1,23 @@
+workflows:
+  linuxrunner-zh-hans:
+    name: Build LinuxRunner (Simplified Chinese)
+    max_build_duration: 180
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+      vars:
+        LINUXRUNNER_JIT: "YES"
+    scripts:
+      - name: Install build prerequisites
+        script: |
+          brew install meson ninja lld cmake
+      - name: Initialize pinned submodules
+        script: |
+          git submodule update --init --recursive --checkout -- deps/libapps deps/libarchive deps/glslang deps/spirv-cross
+      - name: Build unsigned (ad-hoc) IPA
+        script: |
+          scripts/build-ipa.sh --unsigned
+    artifacts:
+      - build/releases/LinuxRunner.ipa
+      - build/releases/SIGNING-STATUS.txt
+      - build/releases/LinuxRunner.validation.json
