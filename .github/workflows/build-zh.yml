@@ -2,12 +2,10 @@ name: Build Simplified Chinese IPA
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-14
     timeout-minutes: 180
     steps:
       - name: Checkout with submodules
